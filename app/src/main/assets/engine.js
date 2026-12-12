@@ -215,6 +215,9 @@
     const ou = (v, line) => (v == null ? null : pick === "Alt" ? v < line : v > line);
     const t = r.fh + r.fa; let m;
     if (mk === "Maç Sonucu") return res(r.fh, r.fa) === pick;
+    if (mk === "MS ve KG") { const [a, b] = pick.split("|"); return res(r.fh, r.fa) === a && (r.fh > 0 && r.fa > 0) === (b === "Var"); }
+    if ((m = mk.match(/^MS ve Gol (\d+),5$/))) { const [a, b] = pick.split("|"); return res(r.fh, r.fa) === a && (b === "Üst" ? t > +m[1] + 0.5 : t < +m[1] + 0.5); }
+    if (mk === "MS ve Takım 2+") return res(r.fh, r.fa) === pick && (pick === "1" ? r.fh >= 2 : r.fa >= 2);
     if (mk === "Çifte Şans") return pick.includes(res(r.fh, r.fa)) || (pick === "12" && r.fh !== r.fa);
     if (mk === "Karşılıklı Gol") return (r.fh > 0 && r.fa > 0) === (pick === "Var");
     if (mk === "İlk Yarı Sonucu") return r.hh == null ? null : res(r.hh, r.ha) === pick;

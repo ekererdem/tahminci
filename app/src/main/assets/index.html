@@ -295,6 +295,61 @@ function simSummary(s, h, a) {
     const cc = near(c); if (cc) out.push(cc); }
   return out.sort((x, y) => y.p - x.p);
 }
+// ---------- Reis'in kuponu: oranı güzel olabilecek tahminler ----------
+// Bilyoner'e bakmadan: model ihtimali %35-70 arasında olan (yani oranı ~1.45-2.90 olacak) bahisler.
+// Her biri için "en az şu oran" = 1/ihtimal + küçük pay. Bilyoner bunun üstünü veriyorsa model "değerli" diyor.
+function minOdd(p) { return Math.ceil((1 / p) * 1.06 * 20) / 20; }
+function couponPicks(sim, h, a) {
+  const S = sim.S, n = sim.n, P = (f) => { let k = 0; for (let i = 0; i < n; i++) if (f(i)) k++; return k / n; };
+  const res = (x, y) => (x > y ? "1" : x === y ? "X" : "2"), name = { "1": h, "2": a };
+  const C = [];
+  const add = (fam, text, mk, pk, p) => C.push({ fam, text, mk, pk, p });
+  for (const r of ["1", "2"]) {
+    const win = (i) => res(S.fh[i], S.fa[i]) === r;
+    add("ms", `${name[r]} kazanır`, "Maç Sonucu", r, P(win));
+    add("mskg", `${name[r]} kazanır ve iki takım da gol atar`, "MS ve KG", r + "|Var", P((i) => win(i) && S.fh[i] > 0 && S.fa[i] > 0));
+    add("mskg", `${name[r]} kazanır ve ${name[r === "1" ? "2" : "1"]} gol atamaz`, "MS ve KG", r + "|Yok", P((i) => win(i) && !(S.fh[i] > 0 && S.fa[i] > 0)));
+    add("msgol", `${name[r]} kazanır ve maçta en az 2 gol olur`, "MS ve Gol 1,5", r + "|Üst", P((i) => win(i) && S.fh[i] + S.fa[i] >= 2));
+    add("msgol", `${name[r]} kazanır ve maçta en az 3 gol olur`, "MS ve Gol 2,5", r + "|Üst", P((i) => win(i) && S.fh[i] + S.fa[i] >= 3));
+    add("msgol", `${name[r]} kazanır ve en az 2 gol atar`, "MS ve Takım 2+", r, P((i) => win(i) && (r === "1" ? S.fh[i] : S.fa[i]) >= 2));
+    add("takim", `${name[r]} en az 2 gol atar`, r === "1" ? "Ev Gol 1,5" : "Dep Gol 1,5", "Üst", P((i) => (r === "1" ? S.fh[i] : S.fa[i]) >= 2));
+  }
+  add("ms", "Maç berabere biter", "Maç Sonucu", "X", P((i) => S.fh[i] === S.fa[i]));
+  const iyTxt = { "1": h + " önde", X: "berabere", "2": a + " önde" }, msTxt = { "1": h + " kazanır", X: "berabere biter", "2": a + " kazanır" };
+  for (const x of ["1", "X", "2"]) for (const y of ["1", "X", "2"])
+    add("iyms", x === y && x !== "X" ? `İlk yarı da maç da ${name[x]} (İY/MS ${x}/${y})` : `İlk yarı ${iyTxt[x]}, maç ${msTxt[y]} (İY/MS ${x}/${y})`, "İY/MS", x + "/" + y,
+      P((i) => res(S.hh[i], S.ha[i]) === x && res(S.fh[i], S.fa[i]) === y));
+  for (const [k, w] of [[2, "Üst"], [2, "Alt"], [3, "Üst"], [3, "Alt"]])
+    add("gol", w === "Üst" ? `Maçta en az ${k + 1} gol olur` : `Maçta en fazla ${k} gol olur`, `Gol ${k},5`, w, P((i) => (w === "Üst" ? S.fh[i] + S.fa[i] > k : S.fh[i] + S.fa[i] <= k)));
+  add("kg", "İki takım da gol atar", "Karşılıklı Gol", "Var", P((i) => S.fh[i] > 0 && S.fa[i] > 0));
+  add("kg", "Takımlardan en az biri gol atamaz", "Karşılıklı Gol", "Yok", P((i) => !(S.fh[i] > 0 && S.fa[i] > 0)));
+  for (const x of ["1", "X", "2"]) add("iy", `İlk yarı ${iyTxt[x]} biter`, "İlk Yarı Sonucu", x, P((i) => res(S.hh[i], S.ha[i]) === x));
+  add("iy", "İlk yarıda en az 2 gol olur", "İY Gol 1,5", "Üst", P((i) => S.hh[i] + S.ha[i] >= 2));
+  if (sim.hasCorner) {
+    for (const k of [8, 9, 10]) { add("korner", `Maçta en az ${k + 1} korner olur`, `Korner ${k},5`, "Üst", P((i) => S.ch[i] + S.ca[i] > k));
+      add("korner", `Maçta en fazla ${k} korner olur`, `Korner ${k},5`, "Alt", P((i) => S.ch[i] + S.ca[i] <= k)); }
+  }
+  // Güzel oranlı aralık: %35-70. Her konudan en yüksek ihtimalli 1 tane, en fazla 5.
+  const best = {};
+  for (const c of C) if (c.p >= 0.35 && c.p <= 0.7 && (!best[c.fam] || c.p > best[c.fam].p)) best[c.fam] = c;
+  const picks = Object.values(best).sort((x, y) => y.p - x.p).slice(0, 6);
+  // Bir de yüksek oranlı sürpriz (%20-35)
+  const sur = C.filter((c) => c.p >= 0.2 && c.p < 0.35 && !picks.some((q) => q.mk === c.mk && q.pk === c.pk)).sort((x, y) => y.p - x.p)[0];
+  return { picks, surprise: sur || null };
+}
+function couponCard(c, label) {
+  const pct = Math.round(c.p * 100), mo = minOdd(c.p);
+  return `<div class="pick"><div class="pc" style="background:${label ? "#B98CFF" : pickColor(c.p)}">%${pct}</div>
+    <div class="tx"><b>${label ? label + " " : ""}${c.text}, reis.</b>
+    <span>%${pct} ihtimalle tutar. Bilyoner'de oranı <span style="color:var(--acc2);font-weight:800">${mo.toFixed(2)} ve üstüyse oyna</span>, altındaysa değmez.</span></div></div>`;
+}
+function couponHtml(cp) {
+  return `<div class="sec">🎯 Reis'in kuponu</div>
+    ${cp.picks.length ? cp.picks.map((c) => couponCard(c)).join("") : '<div class="card muted">Bu maçta güzel oranlı bir öneri çıkmadı reis.</div>'}
+    ${cp.surprise ? `<div class="sec">💥 Yüksek oranlı sürpriz</div>${couponCard(cp.surprise)}` : ""}
+    <div class="muted" style="font-size:12px;margin:4px 2px">Çok bariz (oranı 1.05-1.30 olan) şeyleri önermiyorum, onları zaten biliyorsun.</div>`;
+}
+
 // Yüzdeyi kelimeye çevir
 function word(p) { return p >= 80 ? "çok büyük ihtimal" : p >= 65 ? "büyük ihtimal" : p >= 50 ? "olabilir" : p >= 35 ? "zor" : "çok zor"; }
 const pr = (p) => Math.round(p);
@@ -323,9 +378,9 @@ function runSim() {
   const lg = $("league").value, hv = $("home").value, av = $("away").value, h = TEAM(hv), a = TEAM(av);
   if (hv === av) { Android.toast("İki farklı takım seç"); return; }
   const adj = { home: $("adjH").value / 100, away: $("adjA").value / 100 };
-  const sim = Engine.simulate(R.leagues[lg], hv, av, simN, adj), s = Engine.summarize(sim);
+  const sim = Engine.simulate(R.leagues[lg], hv, av, Math.max(simN, 20000), adj), s = Engine.summarize(sim), cp = couponPicks(sim, h, a);
   let html = `<div class="card"><h3>Maçın özeti</h3><div style="font-size:15px;line-height:1.55">${story(s, h, a)}</div></div>
-    <div class="sec">🎯 Reis, kısaca</div>${simSummary(s, h, a).map(pickCard).join("")}
+    ${couponHtml(cp)}
     <button class="ghost" style="width:100%;margin-top:4px" onclick="findB()">📺 Eksikleri getir ve canlı takip et</button>
     <details class="card" style="margin-top:14px"><summary><b>Tüm ihtimaller</b> <span class="muted">(maç ${simN.toLocaleString("tr-TR")} kere oynatıldı)</span></summary>
     <div class="sec">Maç sonucu</div>${line(h + " kazanır", s.ms["1"])}${line("Berabere biter", s.ms.X)}${line(a + " kazanır", s.ms["2"])}
@@ -339,7 +394,7 @@ function runSim() {
       ${line(h + " daha çok korner kullanır", s.corners.more.ev)}${line(a + " daha çok korner kullanır", s.corners.more.dep)}` : ""}
     ${s.cards ? `<div class="sec">Sarı kart</div>${s.cards.lines.slice(1, 4).map(([l, p]) => line(`Maçta en az ${Math.floor(l) + 1} sarı kart çıkar`, p)).join("")}` : ""}
     </details>`;
-  savePicks({ league: lg, home: hv, away: av, homeLabel: h, awayLabel: a }, simSummary(s, h, a));
+  savePicks({ league: lg, home: hv, away: av, homeLabel: h, awayLabel: a }, cp.picks.concat(cp.surprise ? [cp.surprise] : []));
   $("simOut").innerHTML = html;
   setTimeout(() => $("simOut").scrollIntoView({ behavior: "smooth" }), 50);
 }
@@ -480,15 +535,15 @@ function renderLive(r) {
     const mood = gn < gp * 0.8 ? "Maç beklenenden sakin gidiyor, gol ihtimali düştü." : gn > gp * 1.2 ? "Maç hareketli gidiyor, gol ihtimali arttı." : "Maç beklendiği gibi gidiyor.";
     info = `<div style="margin-top:10px;font-size:14px">${mood} Yaklaşık <b>${sim.rem} dakika</b> kaldı.</div><div class="muted" style="font-size:12px;margin-top:4px">Son okuma ${new Date().toLocaleTimeString("tr-TR").slice(0, 5)} · 30 sn'de bir yenilenir</div>`;
     const picks = livePicks(Engine.liveMarkets(sim), st.homeLabel, st.awayLabel);
-    body = `<div class="sec">🎯 Reis, maçın kalanı için</div>${picks.length ? picks.map(pickCard).join("") : '<div class="card muted">Şu an net bir şey söyleyemiyorum reis.</div>'}`;
+    body = `<div class="sec">🎯 Reis, maçın kalanı için</div>${picks.length ? picks.map((c) => couponCard(c)).join("") : '<div class="card muted">Şu an güzel oranlı bir şey göremiyorum reis.</div>'}`;
   } else {
     // Maç öncesi: Simülasyon ekranının aynısı (sadece takım verisi)
-    const h = st.homeLabel, a = st.awayLabel, s = Engine.summarize(Engine.simulate(L, st.home, st.away, 20000, st.adj));
-    const picks = simSummary(s, h, a);
-    savePicks(st, picks);
+    const h = st.homeLabel, a = st.awayLabel, sm = Engine.simulate(L, st.home, st.away, 20000, st.adj), s = Engine.summarize(sm);
+    const cp = couponPicks(sm, h, a);
+    savePicks(st, cp.picks.concat(cp.surprise ? [cp.surprise] : []));
     head = `<div class="score"><div class="t">${h}</div><div style="text-align:center"><span class="tag">MAÇ ÖNCESİ</span></div><div class="t">${a}</div></div>`;
     info = `<div style="margin-top:10px;font-size:15px;line-height:1.55">${story(s, h, a)}</div><div class="muted" style="font-size:12px;margin-top:6px">Maç başlayınca bu ekran canlıya döner.</div>`;
-    body = `<div class="sec">🎯 Reis, kısaca</div>${picks.map(pickCard).join("")}`;
+    body = couponHtml(cp);
   }
   $("liveOut").innerHTML = `<div class="card">${head}${st.leagueMismatch ? '<div class="tag warn">Takımlar farklı liglerden eşleşti, kontrol et</div>' : ""}${info}</div>
     ${mcard}${body}<div class="muted" style="text-align:center;margin:8px 0 14px">Tahminler takımların verisinden ve eksiklerden. Garanti değildir.</div>`;
@@ -496,7 +551,7 @@ function renderLive(r) {
 // Canlı: maçın kalanı için her konudan bir cümle (sadece model)
 function livePicks(m, H, A) {
   const fams = { sonuc: [], gol: [], kg: [], korner: [] };
-  const add = (f, mk, pick, p) => { if (p >= 0.55 && p <= 0.95) fams[f].push({ p, text: betText(mk, pick, H, A) }); };
+  const add = (f, mk, pick, p) => { if (p >= 0.4 && p <= 0.78) fams[f].push({ p, text: betText(mk, pick, H, A) }); };
   for (const k of ["1", "X", "2"]) add("sonuc", "Maç Sonucu", k, m["Maç Sonucu"][k]);
   for (const k of ["1X", "X2", "12"]) add("sonuc", "Çifte Şans", k, m["Çifte Şans"][k]);
   for (const mk in m) {
@@ -504,7 +559,7 @@ function livePicks(m, H, A) {
     if (/^Korner \d+,5$/.test(mk)) for (const k of ["Alt", "Üst"]) add("korner", mk, k, m[mk][k]);
   }
   for (const k of ["Var", "Yok"]) add("kg", "Karşılıklı Gol", k, m["Karşılıklı Gol"][k]);
-  return Object.values(fams).map((a) => a.sort((x, y) => Math.abs(x.p - 0.72) - Math.abs(y.p - 0.72))[0]).filter(Boolean).sort((x, y) => y.p - x.p);
+  return Object.values(fams).map((a) => a.sort((x, y) => y.p - x.p)[0]).filter(Boolean).sort((x, y) => y.p - x.p);
 }
 function pickColor(p) { return p >= 0.7 ? "var(--g)" : p >= 0.6 ? "var(--acc)" : "#E8A15A"; }
 function pickCard(c) {
@@ -577,7 +632,7 @@ function renderKarne() {
     ${row("Çok büyük ihtimal dediklerim", all.filter((p) => p.p >= 0.8))}${row("Büyük ihtimal dediklerim", all.filter((p) => p.p >= 0.65 && p.p < 0.8))}${row("Olabilir dediklerim", all.filter((p) => p.p < 0.65))}`;
   h += `</div>`;
   const mcard = (m) => `<div class="card"><div class="row"><b>${m.hl} – ${m.al}</b><span class="muted" style="flex:0 0 auto">${m.result ? `<b style="color:var(--acc)">${m.result.fh}-${m.result.fa}</b>` : "bekliyor"} · ${m.date.slice(5).split("-").reverse().join(".")}</span></div>
-    ${m.picks.map((p) => `<div class="kv"><span>${p.ok == null ? "⏳" : p.ok ? "✅" : "❌"} ${p.text}</span><span class="muted" style="flex:0 0 auto">%${Math.round(p.p * 100)}</span></div>`).join("")}</div>`;
+    ${m.picks.map((p) => `<div class="kv"><span>${p.ok == null ? "⏳" : p.ok ? "✅" : "❌"} ${p.text}</span><span class="muted" style="flex:0 0 auto">%${Math.round(p.p * 100)} · ${minOdd(p.p).toFixed(2)}+</span></div>`).join("")}</div>`;
   if (wait.length) h += `<div class="sec">Sonuç bekleyenler</div>` + wait.map(mcard).join("");
   if (done.length) h += `<div class="sec">Sonuçlananlar</div>` + done.map(mcard).join("");
   if (k.length) h += `<button class="ghost small" style="width:100%;margin:6px 0 16px" onclick="if(confirm('Karne silinsin mi?')){saveK([]);renderKarne()}">Karneyi sıfırla</button>`;
