@@ -303,32 +303,59 @@ function couponPicks(sim, h, a) {
   const S = sim.S, n = sim.n, P = (f) => { let k = 0; for (let i = 0; i < n; i++) if (f(i)) k++; return k / n; };
   const res = (x, y) => (x > y ? "1" : x === y ? "X" : "2"), name = { "1": h, "2": a };
   const C = [];
-  const add = (fam, text, mk, pk, p) => C.push({ fam, text, mk, pk, p });
+  const add = (fam, text, mk, pk, p) => C.push({ fam, text, mk, pk, p, f: lastF });
+  let lastF = null; const P0 = P;
+  const Pf = (f) => { lastF = f; return P0(f); };
   for (const r of ["1", "2"]) {
     const win = (i) => res(S.fh[i], S.fa[i]) === r;
-    add("ms", `${name[r]} kazanır`, "Maç Sonucu", r, P(win));
-    add("mskg", `${name[r]} kazanır ve iki takım da gol atar`, "MS ve KG", r + "|Var", P((i) => win(i) && S.fh[i] > 0 && S.fa[i] > 0));
-    add("mskg", `${name[r]} kazanır ve ${name[r === "1" ? "2" : "1"]} gol atamaz`, "MS ve KG", r + "|Yok", P((i) => win(i) && !(S.fh[i] > 0 && S.fa[i] > 0)));
-    add("msgol", `${name[r]} kazanır ve maçta en az 2 gol olur`, "MS ve Gol 1,5", r + "|Üst", P((i) => win(i) && S.fh[i] + S.fa[i] >= 2));
-    add("msgol", `${name[r]} kazanır ve maçta en az 3 gol olur`, "MS ve Gol 2,5", r + "|Üst", P((i) => win(i) && S.fh[i] + S.fa[i] >= 3));
-    add("msgol", `${name[r]} kazanır ve en az 2 gol atar`, "MS ve Takım 2+", r, P((i) => win(i) && (r === "1" ? S.fh[i] : S.fa[i]) >= 2));
-    add("takim", `${name[r]} en az 2 gol atar`, r === "1" ? "Ev Gol 1,5" : "Dep Gol 1,5", "Üst", P((i) => (r === "1" ? S.fh[i] : S.fa[i]) >= 2));
+    add("ms", `${name[r]} kazanır`, "Maç Sonucu", r, Pf(win));
+    add("mskg", `${name[r]} kazanır ve iki takım da gol atar`, "MS ve KG", r + "|Var", Pf((i) => win(i) && S.fh[i] > 0 && S.fa[i] > 0));
+    add("mskg", `${name[r]} kazanır ve ${name[r === "1" ? "2" : "1"]} gol atamaz`, "MS ve KG", r + "|Yok", Pf((i) => win(i) && !(S.fh[i] > 0 && S.fa[i] > 0)));
+    add("msgol", `${name[r]} kazanır ve maçta en az 2 gol olur`, "MS ve Gol 1,5", r + "|Üst", Pf((i) => win(i) && S.fh[i] + S.fa[i] >= 2));
+    add("msgol", `${name[r]} kazanır ve maçta en az 3 gol olur`, "MS ve Gol 2,5", r + "|Üst", Pf((i) => win(i) && S.fh[i] + S.fa[i] >= 3));
+    add("msgol", `${name[r]} kazanır ve en az 2 gol atar`, "MS ve Takım 2+", r, Pf((i) => win(i) && (r === "1" ? S.fh[i] : S.fa[i]) >= 2));
+    add("takim", `${name[r]} en az 2 gol atar`, r === "1" ? "Ev Gol 1,5" : "Dep Gol 1,5", "Üst", Pf((i) => (r === "1" ? S.fh[i] : S.fa[i]) >= 2));
   }
-  add("ms", "Maç berabere biter", "Maç Sonucu", "X", P((i) => S.fh[i] === S.fa[i]));
+  add("ms", "Maç berabere biter", "Maç Sonucu", "X", Pf((i) => S.fh[i] === S.fa[i]));
   const iyTxt = { "1": h + " önde", X: "berabere", "2": a + " önde" }, msTxt = { "1": h + " kazanır", X: "berabere biter", "2": a + " kazanır" };
   for (const x of ["1", "X", "2"]) for (const y of ["1", "X", "2"])
     add("iyms", x === y && x !== "X" ? `İlk yarı da maç da ${name[x]} (İY/MS ${x}/${y})` : `İlk yarı ${iyTxt[x]}, maç ${msTxt[y]} (İY/MS ${x}/${y})`, "İY/MS", x + "/" + y,
       P((i) => res(S.hh[i], S.ha[i]) === x && res(S.fh[i], S.fa[i]) === y));
   for (const [k, w] of [[2, "Üst"], [2, "Alt"], [3, "Üst"], [3, "Alt"]])
-    add("gol", w === "Üst" ? `Maçta en az ${k + 1} gol olur` : `Maçta en fazla ${k} gol olur`, `Gol ${k},5`, w, P((i) => (w === "Üst" ? S.fh[i] + S.fa[i] > k : S.fh[i] + S.fa[i] <= k)));
-  add("kg", "İki takım da gol atar", "Karşılıklı Gol", "Var", P((i) => S.fh[i] > 0 && S.fa[i] > 0));
-  add("kg", "Takımlardan en az biri gol atamaz", "Karşılıklı Gol", "Yok", P((i) => !(S.fh[i] > 0 && S.fa[i] > 0)));
-  for (const x of ["1", "X", "2"]) add("iy", `İlk yarı ${iyTxt[x]} biter`, "İlk Yarı Sonucu", x, P((i) => res(S.hh[i], S.ha[i]) === x));
-  add("iy", "İlk yarıda en az 2 gol olur", "İY Gol 1,5", "Üst", P((i) => S.hh[i] + S.ha[i] >= 2));
+    add("gol", w === "Üst" ? `Maçta en az ${k + 1} gol olur` : `Maçta en fazla ${k} gol olur`, `Gol ${k},5`, w, Pf((i) => (w === "Üst" ? S.fh[i] + S.fa[i] > k : S.fh[i] + S.fa[i] <= k)));
+  add("kg", "İki takım da gol atar", "Karşılıklı Gol", "Var", Pf((i) => S.fh[i] > 0 && S.fa[i] > 0));
+  add("kg", "Takımlardan en az biri gol atamaz", "Karşılıklı Gol", "Yok", Pf((i) => !(S.fh[i] > 0 && S.fa[i] > 0)));
+  for (const x of ["1", "X", "2"]) add("iy", `İlk yarı ${iyTxt[x]} biter`, "İlk Yarı Sonucu", x, Pf((i) => res(S.hh[i], S.ha[i]) === x));
+  add("iy", "İlk yarıda en az 2 gol olur", "İY Gol 1,5", "Üst", Pf((i) => S.hh[i] + S.ha[i] >= 2));
   if (sim.hasCorner) {
-    for (const k of [8, 9, 10]) { add("korner", `Maçta en az ${k + 1} korner olur`, `Korner ${k},5`, "Üst", P((i) => S.ch[i] + S.ca[i] > k));
-      add("korner", `Maçta en fazla ${k} korner olur`, `Korner ${k},5`, "Alt", P((i) => S.ch[i] + S.ca[i] <= k)); }
+    for (const k of [8, 9, 10]) { add("korner", `Maçta en az ${k + 1} korner olur`, `Korner ${k},5`, "Üst", Pf((i) => S.ch[i] + S.ca[i] > k));
+      add("korner", `Maçta en fazla ${k} korner olur`, `Korner ${k},5`, "Alt", Pf((i) => S.ch[i] + S.ca[i] <= k)); }
   }
+  // 📋 Maçın tek senaryosu: sonuç → (o sonuçta) alt/üst → KG → ilk yarı golü. Hepsi birbiriyle uyumlu.
+  const resOf = (i) => res(S.fh[i], S.fa[i]);
+  const cond = (mask, f) => { let a2 = 0, b2 = 0; for (let i = 0; i < n; i++) if (mask(i)) { b2++; if (f(i)) a2++; } return b2 ? a2 / b2 : 0; };
+  const pr = { "1": P((i) => resOf(i) === "1"), X: P((i) => resOf(i) === "X"), "2": P((i) => resOf(i) === "2") };
+  // En olası tam senaryo: sonuç × alt/üst × KG birlikte sayılır, en sık çıkan seçilir
+  const joint = {};
+  for (let i = 0; i < n; i++) { const k = resOf(i) + "|" + (S.fh[i] + S.fa[i] > 2 ? 1 : 0) + "|" + (S.fh[i] > 0 && S.fa[i] > 0 ? 1 : 0); joint[k] = (joint[k] || 0) + 1; }
+  const [r0, ovS, kgS] = Object.keys(joint).sort((x, y) => joint[y] - joint[x])[0].split("|");
+  const over = ovS === "1", kg = kgS === "1";
+  const m3 = (i) => resOf(i) === r0 && (S.fh[i] + S.fa[i] > 2) === over && (S.fh[i] > 0 && S.fa[i] > 0) === kg;
+  const iyg = cond(m3, (i) => S.hh[i] + S.ha[i] > 0) >= 0.5;
+  const scen = (i) => m3(i) && (S.hh[i] + S.ha[i] > 0) === iyg;
+  const cor = sim.hasCorner ? P((i) => S.ch[i] + S.ca[i] > 9) : null;
+  const verdict = [
+    { k: "Sonuç", v: r0 === "X" ? "Berabere" : name[r0] + " kazanır", p: pr[r0] },
+    { k: "Gol", v: over ? "2,5 ÜST (en az 3 gol)" : "2,5 ALT (en fazla 2 gol)", p: P((i) => (S.fh[i] + S.fa[i] > 2) === over) },
+    { k: "Karşılıklı gol", v: kg ? "VAR" : "YOK", p: P((i) => (S.fh[i] > 0 && S.fa[i] > 0) === kg) },
+    { k: "İlk yarı", v: iyg ? "gol olur" : "gol olmaz", p: P((i) => (S.hh[i] + S.ha[i] > 0) === iyg) },
+  ];
+  if (cor != null) verdict.push({ k: "Korner", v: cor >= 0.5 ? "10 ve üstü" : "9 ve altı", p: cor >= 0.5 ? cor : 1 - cor });
+  // Sadece senaryoyla uyumlu öneriler (senaryo gerçekleşirse büyük ihtimalle tutanlar)
+  const ok = (c) => !c.f || c.fam === "korner" || cond(scen, c.f) >= 0.5;
+  for (let j = C.length - 1; j >= 0; j--) if (!ok(C[j])) C.splice(j, 1);
+  if (sim.hasCorner) for (let j = C.length - 1; j >= 0; j--) if (C[j].fam === "korner" && ((cor >= 0.5) !== (C[j].pk === "Üst"))) C.splice(j, 1);
+
   // ⭐ Ana öneri: "favori kazanır ve 1,5 üst" tarzı, az riskli ama oranı tatmin edici (~1.5-2.4)
   const pw = { "1": P((i) => S.fh[i] > S.fa[i]), "2": P((i) => S.fa[i] > S.fh[i]) };
   const fav = pw["1"] >= pw["2"] ? "1" : "2";
@@ -347,7 +374,7 @@ function couponPicks(sim, h, a) {
   const picks = Object.values(best).sort((x, y) => y.p - x.p).slice(0, 6);
   // Bir de yüksek oranlı sürpriz (%20-35)
   const sur = C.filter((c) => c !== main && c.p >= 0.2 && c.p < 0.35 && !picks.some((q) => q.mk === c.mk && q.pk === c.pk)).sort((x, y) => y.p - x.p)[0];
-  return { main, picks, surprise: sur || null };
+  return { main, picks, surprise: sur || null, verdict };
 }
 function couponCard(c, label) {
   const pct = Math.round(c.p * 100), mo = minOdd(c.p);
@@ -362,7 +389,10 @@ function couponHtml(cp) {
       <div style="font-size:19px;font-weight:800;margin:8px 0 6px;line-height:1.3">${m.text}</div>
       <div style="font-size:14px">%${Math.round(m.p * 100)} ihtimalle tutar · ${word(Math.round(m.p * 100))}.</div>
       <div style="font-size:15px;margin-top:6px">Bilyoner'de oranı <b style="color:var(--acc2)">${minOdd(m.p).toFixed(2)} ve üstüyse</b> oyna.</div></div>` : "";
-  return `${mainHtml}<div class="sec">🎯 Diğer seçenekler</div>
+  const vHtml = cp.verdict ? `<div class="card"><div style="font-size:13px;font-weight:800;color:var(--mut);letter-spacing:.5px">📋 MAÇIN TAHMİNİ</div>
+      ${cp.verdict.map((v) => `<div class="kv"><span style="color:var(--mut)">${v.k}</span><span style="text-align:right"><b style="font-size:16px">${v.v}</b><br><span class="muted" style="font-size:12px">%${Math.round(v.p * 100)}${v.p < 0.55 ? " · zayıf" : ""}</span></span></div>`).join("")}
+    </div>` : "";
+  return `${vHtml}${mainHtml}<div class="sec">🎯 Bu tahmine uyan diğer seçenekler</div>
     ${cp.picks.length ? cp.picks.map((c) => couponCard(c)).join("") : '<div class="card muted">Bu maçta güzel oranlı bir öneri çıkmadı reis.</div>'}
     ${cp.surprise ? `<div class="sec">💥 Yüksek oranlı sürpriz</div>${couponCard(cp.surprise)}` : ""}
     <div class="muted" style="font-size:12px;margin:4px 2px">Çok bariz (oranı 1.05-1.30 olan) şeyleri önermiyorum, onları zaten biliyorsun.</div>`;
