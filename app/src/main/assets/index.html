@@ -329,13 +329,25 @@ function couponPicks(sim, h, a) {
     for (const k of [8, 9, 10]) { add("korner", `Maçta en az ${k + 1} korner olur`, `Korner ${k},5`, "Üst", P((i) => S.ch[i] + S.ca[i] > k));
       add("korner", `Maçta en fazla ${k} korner olur`, `Korner ${k},5`, "Alt", P((i) => S.ch[i] + S.ca[i] <= k)); }
   }
+  // ⭐ Ana öneri: "favori kazanır ve 1,5 üst" tarzı, az riskli ama oranı tatmin edici (~1.5-2.4)
+  const pw = { "1": P((i) => S.fh[i] > S.fa[i]), "2": P((i) => S.fa[i] > S.fh[i]) };
+  const fav = pw["1"] >= pw["2"] ? "1" : "2";
+  const find = (mk, pk) => C.find((c) => c.mk === mk && c.pk === pk);
+  let main = null;
+  if (pw[fav] >= 0.5) {
+    const combo = find("MS ve Gol 1,5", fav + "|Üst");
+    main = combo && combo.p >= 0.42 ? combo : find("Maç Sonucu", fav);
+  }
+  if (!main) { // net favori yok: gol/KG tarafında en sağlam olan
+    main = C.filter((c) => ["gol", "kg"].includes(c.fam) && c.p >= 0.5 && c.p <= 0.8).sort((x, y) => y.p - x.p)[0] || null;
+  }
   // Güzel oranlı aralık: %35-70. Her konudan en yüksek ihtimalli 1 tane, en fazla 5.
   const best = {};
-  for (const c of C) if (c.p >= 0.35 && c.p <= 0.7 && (!best[c.fam] || c.p > best[c.fam].p)) best[c.fam] = c;
+  for (const c of C) if (c !== main && c.p >= 0.35 && c.p <= 0.7 && (!best[c.fam] || c.p > best[c.fam].p)) best[c.fam] = c;
   const picks = Object.values(best).sort((x, y) => y.p - x.p).slice(0, 6);
   // Bir de yüksek oranlı sürpriz (%20-35)
-  const sur = C.filter((c) => c.p >= 0.2 && c.p < 0.35 && !picks.some((q) => q.mk === c.mk && q.pk === c.pk)).sort((x, y) => y.p - x.p)[0];
-  return { picks, surprise: sur || null };
+  const sur = C.filter((c) => c !== main && c.p >= 0.2 && c.p < 0.35 && !picks.some((q) => q.mk === c.mk && q.pk === c.pk)).sort((x, y) => y.p - x.p)[0];
+  return { main, picks, surprise: sur || null };
 }
 function couponCard(c, label) {
   const pct = Math.round(c.p * 100), mo = minOdd(c.p);
@@ -344,14 +356,20 @@ function couponCard(c, label) {
     <span>%${pct} ihtimalle tutar. Bilyoner'de oranı <span style="color:var(--acc2);font-weight:800">${mo.toFixed(2)} ve üstüyse oyna</span>, altındaysa değmez.</span></div></div>`;
 }
 function couponHtml(cp) {
-  return `<div class="sec">🎯 Reis'in kuponu</div>
+  const m = cp.main;
+  const mainHtml = m ? `<div class="card" style="border:2px solid var(--acc);background:linear-gradient(180deg,#2a2210,#131C26)">
+      <div style="font-size:13px;font-weight:800;color:var(--acc);letter-spacing:.5px">⭐ REİS, BUNU OYNA</div>
+      <div style="font-size:19px;font-weight:800;margin:8px 0 6px;line-height:1.3">${m.text}</div>
+      <div style="font-size:14px">%${Math.round(m.p * 100)} ihtimalle tutar · ${word(Math.round(m.p * 100))}.</div>
+      <div style="font-size:15px;margin-top:6px">Bilyoner'de oranı <b style="color:var(--acc2)">${minOdd(m.p).toFixed(2)} ve üstüyse</b> oyna.</div></div>` : "";
+  return `${mainHtml}<div class="sec">🎯 Diğer seçenekler</div>
     ${cp.picks.length ? cp.picks.map((c) => couponCard(c)).join("") : '<div class="card muted">Bu maçta güzel oranlı bir öneri çıkmadı reis.</div>'}
     ${cp.surprise ? `<div class="sec">💥 Yüksek oranlı sürpriz</div>${couponCard(cp.surprise)}` : ""}
     <div class="muted" style="font-size:12px;margin:4px 2px">Çok bariz (oranı 1.05-1.30 olan) şeyleri önermiyorum, onları zaten biliyorsun.</div>`;
 }
 
 // Yüzdeyi kelimeye çevir
-function word(p) { return p >= 80 ? "çok büyük ihtimal" : p >= 65 ? "büyük ihtimal" : p >= 50 ? "olabilir" : p >= 35 ? "zor" : "çok zor"; }
+function word(p) { return p >= 80 ? "çok büyük ihtimal" : p >= 65 ? "büyük ihtimal" : p >= 50 ? "olabilir" : p >= 40 ? "yarı yarıya" : p >= 30 ? "riskli" : "çok riskli"; }
 const pr = (p) => Math.round(p);
 const line = (t, p) => `<div class="kv"><span>${t}</span><div class="pbar"><i style="width:${Math.min(p, 100)}%"></i></div><span class="p">%${pr(p)}</span></div>`;
 // Maçın hikayesi: 3-4 düz cümle
@@ -394,7 +412,7 @@ function runSim() {
       ${line(h + " daha çok korner kullanır", s.corners.more.ev)}${line(a + " daha çok korner kullanır", s.corners.more.dep)}` : ""}
     ${s.cards ? `<div class="sec">Sarı kart</div>${s.cards.lines.slice(1, 4).map(([l, p]) => line(`Maçta en az ${Math.floor(l) + 1} sarı kart çıkar`, p)).join("")}` : ""}
     </details>`;
-  savePicks({ league: lg, home: hv, away: av, homeLabel: h, awayLabel: a }, cp.picks.concat(cp.surprise ? [cp.surprise] : []));
+  savePicks({ league: lg, home: hv, away: av, homeLabel: h, awayLabel: a }, (cp.main ? [cp.main] : []).concat(cp.picks, cp.surprise ? [cp.surprise] : []));
   $("simOut").innerHTML = html;
   setTimeout(() => $("simOut").scrollIntoView({ behavior: "smooth" }), 50);
 }
@@ -540,7 +558,7 @@ function renderLive(r) {
     // Maç öncesi: Simülasyon ekranının aynısı (sadece takım verisi)
     const h = st.homeLabel, a = st.awayLabel, sm = Engine.simulate(L, st.home, st.away, 20000, st.adj), s = Engine.summarize(sm);
     const cp = couponPicks(sm, h, a);
-    savePicks(st, cp.picks.concat(cp.surprise ? [cp.surprise] : []));
+    savePicks(st, (cp.main ? [cp.main] : []).concat(cp.picks, cp.surprise ? [cp.surprise] : []));
     head = `<div class="score"><div class="t">${h}</div><div style="text-align:center"><span class="tag">MAÇ ÖNCESİ</span></div><div class="t">${a}</div></div>`;
     info = `<div style="margin-top:10px;font-size:15px;line-height:1.55">${story(s, h, a)}</div><div class="muted" style="font-size:12px;margin-top:6px">Maç başlayınca bu ekran canlıya döner.</div>`;
     body = couponHtml(cp);
