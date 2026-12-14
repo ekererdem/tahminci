@@ -348,31 +348,31 @@ function couponPicks(sim, h, a) {
   const V = [];
   const vadd = (k, v, f) => { const p = P(f); if (p >= 0.58 && cond(scen, f) >= 0.5) V.push({ k, v, p }); return p; };
   const vpick = (k, opts) => { // aynı konudaki seçeneklerden en sağlamı (%58-88 arası, %70'e en yakın)
-    const ok2 = opts.map(([v, f]) => ({ v, f, p: P(f) })).filter((o) => o.p >= 0.58 && o.p <= 0.9 && cond(scen, o.f) >= 0.5);
-    const b2 = ok2.sort((x, y) => Math.abs(x.p - 0.7) - Math.abs(y.p - 0.7))[0]; if (b2) V.push({ k, v: b2.v, p: b2.p });
+    const ok2 = opts.map(([v, f, mk, pk]) => ({ v, f, mk, pk, p: P(f) })).filter((o) => o.p >= 0.58 && o.p <= 0.9 && cond(scen, o.f) >= 0.5);
+    const b2 = ok2.sort((x, y) => Math.abs(x.p - 0.7) - Math.abs(y.p - 0.7))[0]; if (b2) V.push({ k, v: b2.v, p: b2.p, mk: b2.mk, pk: b2.pk });
   };
   // 1. Kazanan
   const fv = pr["1"] >= pr["2"] ? "1" : "2";
-  if (pr[fv] >= 0.55) V.push({ k: "Kazanan", v: name[fv], p: pr[fv] });
-  else if (pr[fv] >= 0.4) { const f2 = fv === "1" ? (i) => S.fh[i] >= S.fa[i] : (i) => S.fa[i] >= S.fh[i]; V.push({ k: "Kazanan", v: name[fv] + " kaybetmez", p: P(f2) }); }
+  if (pr[fv] >= 0.55) V.push({ k: "Kazanan", v: name[fv], p: pr[fv], mk: "Maç Sonucu", pk: fv });
+  else if (pr[fv] >= 0.4) { const f2 = fv === "1" ? (i) => S.fh[i] >= S.fa[i] : (i) => S.fa[i] >= S.fh[i]; V.push({ k: "Kazanan", v: name[fv] + " kaybetmez", p: P(f2), mk: "Çifte Şans", pk: fv === "1" ? "1X" : "X2" }); }
   // 2. Gol sayısı
   vpick("Gol sayısı", [[1, "Üst"], [1, "Alt"], [2, "Üst"], [2, "Alt"], [3, "Üst"], [3, "Alt"]].map(([k, w]) =>
-    [w === "Üst" ? `${k},5 ÜST (en az ${k + 1} gol)` : `${k},5 ALT (en fazla ${k} gol)`, (i) => (w === "Üst" ? S.fh[i] + S.fa[i] > k : S.fh[i] + S.fa[i] <= k)]));
+    [w === "Üst" ? `${k},5 ÜST (en az ${k + 1} gol)` : `${k},5 ALT (en fazla ${k} gol)`, (i) => (w === "Üst" ? S.fh[i] + S.fa[i] > k : S.fh[i] + S.fa[i] <= k), `Gol ${k},5`, w]));
   // 3. Karşılıklı gol
-  vpick("Karşılıklı gol", [["VAR", (i) => S.fh[i] > 0 && S.fa[i] > 0], ["YOK", (i) => !(S.fh[i] > 0 && S.fa[i] > 0)]]);
+  vpick("Karşılıklı gol", [["VAR", (i) => S.fh[i] > 0 && S.fa[i] > 0, "Karşılıklı Gol", "Var"], ["YOK", (i) => !(S.fh[i] > 0 && S.fa[i] > 0), "Karşılıklı Gol", "Yok"]]);
   // 4. İlk yarı sonucu
-  vpick("İlk yarı sonucu", [[h + " önde", (i) => S.hh[i] > S.ha[i]], ["Berabere", (i) => S.hh[i] === S.ha[i]], [a + " önde", (i) => S.hh[i] < S.ha[i]]]);
+  vpick("İlk yarı sonucu", [[h + " önde", (i) => S.hh[i] > S.ha[i], "İlk Yarı Sonucu", "1"], ["Berabere", (i) => S.hh[i] === S.ha[i], "İlk Yarı Sonucu", "X"], [a + " önde", (i) => S.hh[i] < S.ha[i], "İlk Yarı Sonucu", "2"]]);
   // 5. İlk yarı gol
-  vpick("İlk yarı gol", [["Gol olur", (i) => S.hh[i] + S.ha[i] > 0], ["Gol olmaz", (i) => S.hh[i] + S.ha[i] === 0], ["1,5 ÜST (en az 2 gol)", (i) => S.hh[i] + S.ha[i] >= 2], ["1,5 ALT (en fazla 1 gol)", (i) => S.hh[i] + S.ha[i] <= 1]]);
+  vpick("İlk yarı gol", [["Gol olur", (i) => S.hh[i] + S.ha[i] > 0, "İY Gol 0,5", "Üst"], ["Gol olmaz", (i) => S.hh[i] + S.ha[i] === 0, "İY Gol 0,5", "Alt"], ["1,5 ÜST (en az 2 gol)", (i) => S.hh[i] + S.ha[i] >= 2, "İY Gol 1,5", "Üst"], ["1,5 ALT (en fazla 1 gol)", (i) => S.hh[i] + S.ha[i] <= 1, "İY Gol 1,5", "Alt"]]);
   // 6-7. Takım golleri
-  vpick(h + " golü", [["Gol atar", (i) => S.fh[i] > 0], ["Gol atamaz", (i) => S.fh[i] === 0], ["En az 2 gol atar", (i) => S.fh[i] >= 2], ["En fazla 1 gol atar", (i) => S.fh[i] <= 1]]);
-  vpick(a + " golü", [["Gol atar", (i) => S.fa[i] > 0], ["Gol atamaz", (i) => S.fa[i] === 0], ["En az 2 gol atar", (i) => S.fa[i] >= 2], ["En fazla 1 gol atar", (i) => S.fa[i] <= 1]]);
+  vpick(h + " golü", [["Gol atar", (i) => S.fh[i] > 0, "Ev Gol 0,5", "Üst"], ["Gol atamaz", (i) => S.fh[i] === 0, "Ev Gol 0,5", "Alt"], ["En az 2 gol atar", (i) => S.fh[i] >= 2, "Ev Gol 1,5", "Üst"], ["En fazla 1 gol atar", (i) => S.fh[i] <= 1, "Ev Gol 1,5", "Alt"]]);
+  vpick(a + " golü", [["Gol atar", (i) => S.fa[i] > 0, "Dep Gol 0,5", "Üst"], ["Gol atamaz", (i) => S.fa[i] === 0, "Dep Gol 0,5", "Alt"], ["En az 2 gol atar", (i) => S.fa[i] >= 2, "Dep Gol 1,5", "Üst"], ["En fazla 1 gol atar", (i) => S.fa[i] <= 1, "Dep Gol 1,5", "Alt"]]);
   // 8. İkinci yarı
-  vpick("2. yarı", [["Daha çok gol 2. yarıda", (i) => S.fh[i] + S.fa[i] - S.hh[i] - S.ha[i] > S.hh[i] + S.ha[i]], ["2. yarıda gol olur", (i) => S.fh[i] + S.fa[i] - S.hh[i] - S.ha[i] > 0]]);
+  vpick("2. yarı", [["Daha çok gol 2. yarıda", (i) => S.fh[i] + S.fa[i] - S.hh[i] - S.ha[i] > S.hh[i] + S.ha[i], "2Y Fazla", "Evet"], ["2. yarıda gol olur", (i) => S.fh[i] + S.fa[i] - S.hh[i] - S.ha[i] > 0, "2Y Gol 0,5", "Üst"]]);
   // 9-10. Korner
   if (sim.hasCorner) {
-    vpick("Korner sayısı", [7, 8, 9, 10, 11].flatMap((k) => [[`${k},5 ÜST (en az ${k + 1})`, (i) => S.ch[i] + S.ca[i] > k], [`${k},5 ALT (en fazla ${k})`, (i) => S.ch[i] + S.ca[i] <= k]]));
-    vpick("Çok korner kullanan", [[h, (i) => S.ch[i] > S.ca[i]], [a, (i) => S.ca[i] > S.ch[i]]]);
+    vpick("Korner sayısı", [7, 8, 9, 10, 11].flatMap((k) => [[`${k},5 ÜST (en az ${k + 1})`, (i) => S.ch[i] + S.ca[i] > k, `Korner ${k},5`, "Üst"], [`${k},5 ALT (en fazla ${k})`, (i) => S.ch[i] + S.ca[i] <= k, `Korner ${k},5`, "Alt"]]));
+    vpick("Çok korner kullanan", [[h, (i) => S.ch[i] > S.ca[i], "Daha Fazla Korner", "Ev"], [a, (i) => S.ca[i] > S.ch[i], "Daha Fazla Korner", "Dep"]]);
   }
   // 11. Kart
   if (sim.hasYellow) vpick("Sarı kart", [2, 3, 4, 5].flatMap((k) => [[`${k},5 ÜST (en az ${k + 1})`, (i) => S.yh[i] + S.ya[i] > k], [`${k},5 ALT (en fazla ${k})`, (i) => S.yh[i] + S.ya[i] <= k]]));
@@ -467,7 +467,7 @@ function runSim() {
       ${line(h + " daha çok korner kullanır", s.corners.more.ev)}${line(a + " daha çok korner kullanır", s.corners.more.dep)}` : ""}
     ${s.cards ? `<div class="sec">Sarı kart</div>${s.cards.lines.slice(1, 4).map(([l, p]) => line(`Maçta en az ${Math.floor(l) + 1} sarı kart çıkar`, p)).join("")}` : ""}
     </details>`;
-  savePicks({ league: lg, home: hv, away: av, homeLabel: h, awayLabel: a }, (cp.main ? [cp.main] : []).concat(cp.picks, cp.surprise ? [cp.surprise] : []));
+  savePicks({ league: lg, home: hv, away: av, homeLabel: h, awayLabel: a }, (cp.main ? [{ ...cp.main, text: "⭐ " + cp.main.text }] : []).concat(cp.verdict.map((v) => ({ ...v, text: v.k + ": " + v.v }))));
   $("simOut").innerHTML = html;
   setTimeout(() => $("simOut").scrollIntoView({ behavior: "smooth" }), 50);
 }
@@ -613,7 +613,7 @@ function renderLive(r) {
     // Maç öncesi: Simülasyon ekranının aynısı (sadece takım verisi)
     const h = st.homeLabel, a = st.awayLabel, sm = Engine.simulate(L, st.home, st.away, 20000, st.adj), s = Engine.summarize(sm);
     const cp = couponPicks(sm, h, a);
-    savePicks(st, (cp.main ? [cp.main] : []).concat(cp.picks, cp.surprise ? [cp.surprise] : []));
+    savePicks(st, (cp.main ? [{ ...cp.main, text: "⭐ " + cp.main.text }] : []).concat(cp.verdict.map((v) => ({ ...v, text: v.k + ": " + v.v }))));
     head = `<div class="score"><div class="t">${h}</div><div style="text-align:center"><span class="tag">MAÇ ÖNCESİ</span></div><div class="t">${a}</div></div>`;
     info = `<div class="muted" style="font-size:12px;margin-top:6px">Maç başlayınca bu ekran canlıya döner.</div>`;
     body = couponHtml(cp);
