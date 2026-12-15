@@ -34,7 +34,7 @@ FIX_ALIAS = {"manchester united": "Man United", "manchester city": "Man City", "
     "west bromwich albion": "West Brom", "bayern munich": "Bayern Munich", "bayer leverkusen": "Leverkusen", "inter milan": "Inter",
     "internazionale": "Inter", "ac milan": "Milan", "hellas verona": "Verona", "psv eindhoven": "PSV Eindhoven", "az alkmaar": "AZ Alkmaar",
     "olympiacos": "Olympiakos", "aek athens": "AEK", "heart of midlothian": "Hearts", "union st gilloise": "St. Gilloise",
-    "royal antwerp": "Antwerp", "vitoria guimaraes": "Guimaraes", "sc braga": "Braga", "milton keynes dons": "Milton Keynes Dons"}
+    "royal antwerp": "Antwerp", "amed sfk": "Amedspor", "amed": "Amedspor", "oh leuven": "Oud-Heverlee Leuven", "oud heverlee leuven": "Oud-Heverlee Leuven", "vitoria guimaraes": "Guimaraes", "sc braga": "Braga", "milton keynes dons": "Milton Keynes Dons"}
 
 def _n(s):
     import unicodedata, re
