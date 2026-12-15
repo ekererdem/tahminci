@@ -64,12 +64,16 @@ def match_team(names, teams):
 def fixtures(code, teams, today):
     import json as _j
     if code not in ESPN: return []
-    d1, d2 = today.strftime("%Y%m%d"), (today + dt.timedelta(days=3)).strftime("%Y%m%d")
-    url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{ESPN[code]}/scoreboard?dates={d1}-{d2}&limit=200"
-    try:
-        j = _j.loads(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40).read())
-    except Exception as e:
-        print(f"  {code} program alınamadı: {e}"); return []
+    events = []
+    for k in range(4):  # bugün + 3 gün, her gün ayrı istek
+        d = (today + dt.timedelta(days=k)).strftime("%Y%m%d")
+        url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{ESPN[code]}/scoreboard?dates={d}"
+        try:
+            j = _j.loads(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40).read())
+            events += j.get("events", [])
+        except Exception as e:
+            print(f"  {code} {d} program alınamadı: {e}")
+    j = {"events": events}
     out = []
     for ev in j.get("events", []):
         comp = ev["competitions"][0]
