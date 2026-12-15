@@ -20,6 +20,68 @@ LEAGUES = {  # football-data.co.uk kodu: uygulamadaki adi
     "SC0": "İskoçya Premiership",
 }
 HALF_LIFE, WINDOW = 365, 365 * 3
+# ESPN'in ücretsiz maç programı servisi: lig kodu -> ESPN kısa adı
+ESPN = {"T1": "tur.1", "E0": "eng.1", "E1": "eng.2", "E2": "eng.3", "E3": "eng.4", "SP1": "esp.1", "SP2": "esp.2",
+        "I1": "ita.1", "I2": "ita.2", "D1": "ger.1", "D2": "ger.2", "F1": "fra.1", "F2": "fra.2", "N1": "ned.1",
+        "B1": "bel.1", "P1": "por.1", "G1": "gre.1", "SC0": "sco.1"}
+# ESPN adı -> football-data adı (benzerlikle bulunamayanlar)
+FIX_ALIAS = {"manchester united": "Man United", "manchester city": "Man City", "nottingham forest": "Nott'm Forest",
+    "wolverhampton wanderers": "Wolves", "atletico madrid": "Ath Madrid", "athletic club": "Ath Bilbao", "real sociedad": "Sociedad",
+    "real betis": "Betis", "rayo vallecano": "Vallecano", "espanyol": "Espanol", "borussia monchengladbach": "M'gladbach",
+    "eintracht frankfurt": "Ein Frankfurt", "fc cologne": "FC Koln", "1 fc koln": "FC Koln", "paris saint germain": "Paris SG",
+    "saint etienne": "St Etienne", "sporting cp": "Sp Lisbon", "istanbul basaksehir": "Buyuksehyr", "basaksehir": "Buyuksehyr",
+    "goztepe": "Goztep", "fatih karagumruk": "Karagumruk", "sheffield wednesday": "Sheffield Weds", "queens park rangers": "QPR",
+    "west bromwich albion": "West Brom", "bayern munich": "Bayern Munich", "bayer leverkusen": "Leverkusen", "inter milan": "Inter",
+    "internazionale": "Inter", "ac milan": "Milan", "hellas verona": "Verona", "psv eindhoven": "PSV Eindhoven", "az alkmaar": "AZ Alkmaar",
+    "olympiacos": "Olympiakos", "aek athens": "AEK", "heart of midlothian": "Hearts", "union st gilloise": "St. Gilloise",
+    "royal antwerp": "Antwerp", "vitoria guimaraes": "Guimaraes", "sc braga": "Braga", "milton keynes dons": "Milton Keynes Dons"}
+
+def _n(s):
+    import unicodedata, re
+    s = unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode().lower().replace("'", "")
+    s = re.sub(r"[^a-z0-9 ]", " ", s)
+    stop = {"fc", "afc", "cf", "sc", "ac", "cd", "ud", "sd", "rc", "us", "ss", "ssc", "as", "fk", "sk", "jk", "the", "club", "de", "1"}
+    return " ".join(w for w in s.split() if w not in stop)
+
+def match_team(names, teams):
+    """ESPN adını (uzun/kısa) lig takımlarından biriyle eşleştir; bulamazsa None."""
+    import difflib
+    tn = {t: _n(t) for t in teams}
+    for nm in names:
+        a = FIX_ALIAS.get(_n(nm))
+        if a in teams: return a
+    best, bs = None, 0
+    for nm in names:
+        n = _n(nm)
+        for t, x in tn.items():
+            if n == x: return t
+            s = difflib.SequenceMatcher(None, n, x).ratio()
+            if n.startswith(x) or x.startswith(n): s = max(s, 0.85)
+            elif n.split()[0] == x.split()[0] and len(x.split()[0]) > 3: s = max(s, 0.75)
+            if s > bs: bs, best = s, t
+    return best if bs >= 0.7 else None
+
+def fixtures(code, teams, today):
+    import json as _j
+    if code not in ESPN: return []
+    d1, d2 = today.strftime("%Y%m%d"), (today + dt.timedelta(days=3)).strftime("%Y%m%d")
+    url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{ESPN[code]}/scoreboard?dates={d1}-{d2}&limit=200"
+    try:
+        j = _j.loads(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40).read())
+    except Exception as e:
+        print(f"  {code} program alınamadı: {e}"); return []
+    out = []
+    for ev in j.get("events", []):
+        comp = ev["competitions"][0]
+        side = {c["homeAway"]: c["team"] for c in comp["competitors"]}
+        h = match_team([side["home"].get("displayName"), side["home"].get("shortDisplayName")], teams)
+        a = match_team([side["away"].get("displayName"), side["away"].get("shortDisplayName")], teams)
+        if not h or not a or h == a:
+            print(f"  {code} eşleşmedi: {side['home'].get('displayName')} - {side['away'].get('displayName')} -> {h} / {a}"); continue
+        out.append([ev["date"], h, a])
+    print(f"  {code}: {len(out)} maç programda")
+    return out
+
 
 def season_codes(today, n=4):
     y = today.year if today.month >= 7 else today.year - 1
@@ -114,6 +176,9 @@ def main():
             d = pd.concat([read_csv(f) for f in files]) if files else None
         if d is None or len(d) < 200: continue
         m = league_model(d, today); m["name"] = name
+        if mode == "--download":
+            # programdaki takım eşleşmesi için ligdeki tüm takımlar (yeni çıkanlar dahil)
+            m["fixtures"] = fixtures(code, sorted(set(m["dc"]["att"].keys())), today)
         res["leagues"][code] = m
         print(f"{code}: {len(m['teams'])} takim, {m['matches']} mac, rho={m['dc']['rho']}")
     with open(outp, "w", encoding="utf-8") as f:
