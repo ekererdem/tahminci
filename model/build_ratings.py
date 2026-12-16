@@ -34,7 +34,7 @@ FIX_ALIAS = {"manchester united": "Man United", "manchester city": "Man City", "
     "west bromwich albion": "West Brom", "bayern munich": "Bayern Munich", "bayer leverkusen": "Leverkusen", "inter milan": "Inter",
     "internazionale": "Inter", "ac milan": "Milan", "hellas verona": "Verona", "psv eindhoven": "PSV Eindhoven", "az alkmaar": "AZ Alkmaar",
     "olympiacos": "Olympiakos", "aek athens": "AEK", "heart of midlothian": "Hearts", "union st gilloise": "St. Gilloise",
-    "royal antwerp": "Antwerp", "amed sfk": "Amedspor", "amed": "Amedspor", "oh leuven": "Oud-Heverlee Leuven", "oud heverlee leuven": "Oud-Heverlee Leuven", "vitoria guimaraes": "Guimaraes", "sc braga": "Braga", "milton keynes dons": "Milton Keynes Dons"}
+    "royal antwerp": "Antwerp", "amed sfk": "Amedspor", "fc cologne": "FC Koln", "cologne": "FC Koln", "kv mechelen": "Mechelen", "waasland beveren": "Waasland-Beveren", "amed": "Amedspor", "oh leuven": "Oud-Heverlee Leuven", "oud heverlee leuven": "Oud-Heverlee Leuven", "vitoria guimaraes": "Guimaraes", "sc braga": "Braga", "milton keynes dons": "Milton Keynes Dons"}
 
 COUNTRY = {"T1": "TUR", "E0": "ENG", "E1": "ENG", "E2": "ENG", "E3": "ENG", "SP1": "ESP", "SP2": "ESP", "I1": "ITA", "I2": "ITA",
            "D1": "GER", "D2": "GER", "F1": "FRA", "F2": "FRA", "N1": "NED", "B1": "BEL", "P1": "POR", "G1": "GRE", "SC0": "SCO"}
@@ -195,7 +195,7 @@ def main():
     mode, outp = sys.argv[1], sys.argv[-1]
     today = dt.date.today()
     res = {"generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "leagues": {}}
-    elo = fetch_elo(today) if mode == "--download" else {}
+    elo = {}  # ClubElo GitHub'dan erişilemiyor; ligler arası karşılaştırma uygulamadaki lig katsayılarıyla yapılıyor
     for code, name in LEAGUES.items():
         if mode == "--download":
             d = download(code, today)
@@ -216,14 +216,13 @@ def main():
                 else: print(f"  {code} Elo eşleşmedi: {t}")
         res["leagues"][code] = m
         print(f"{code}: {len(m['teams'])} takim, {m['matches']} mac, rho={m['dc']['rho']}")
-    if elo:
-        # Elo adı -> bizim lig/takım (kupa maçında o takımın korner/kart bilgisini kullanmak için)
-        mine = {}
+    if mode == "--download":
+        # Kupa / Avrupa maçları: iki takım da bizim liglerimizdeyse
+        allteams = {}
         for code, L in res["leagues"].items():
-            for t, (e, nm) in L.get("elo", {}).items(): mine[nm] = [code, t]
-        res["eloAll"] = {c: [v[0], v[1]] + mine.get(c, [None, None]) for c, v in elo.items() if v[0] >= 1300 or c in mine}
+            for t in L["dc"]["att"].keys(): allteams.setdefault(t, code)
+        names = list(allteams.keys())
         cups, cupres = [], []
-        allc = list(res["eloAll"].keys())
         import json as _j
         for slug, cname in CUPS.items():
             n_ok = 0
@@ -233,19 +232,18 @@ def main():
                 try:
                     j = _j.loads(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40).read())
                 except Exception as e:
-                    if k == 0: print(f"  {slug}: adres yok ({e})")
+                    if k == -7: print(f"  {slug}: adres yok ({e})")
                     break
                 for ev in j.get("events", []):
                     comp = ev["competitions"][0]
                     side = {c["homeAway"]: c for c in comp["competitors"]}
                     hn, an = side["home"]["team"], side["away"]["team"]
-                    h = match_team([hn.get("displayName"), hn.get("shortDisplayName")], allc)
-                    a = match_team([an.get("displayName"), an.get("shortDisplayName")], allc)
-                    if not h or not a or h == a:
-                        print(f"  {slug} eşleşmedi: {hn.get('displayName')} - {an.get('displayName')} -> {h} / {a}"); continue
+                    h = match_team([hn.get("displayName"), hn.get("shortDisplayName")], names)
+                    a = match_team([an.get("displayName"), an.get("shortDisplayName")], names)
+                    if not h or not a or h == a: continue   # en az bir takım bizim liglerde değil
                     st = comp.get("status", {}).get("type", {})
                     if k >= 0 and st.get("state") == "pre":
-                        cups.append([ev["date"], cname, h, a, hn.get("displayName"), an.get("displayName")]); n_ok += 1
+                        cups.append([ev["date"], cname, allteams[h], h, allteams[a], a]); n_ok += 1
                     elif st.get("completed"):
                         try: cupres.append([ev["date"][:10], h, a, int(side["home"]["score"]), int(side["away"]["score"])])
                         except Exception: pass

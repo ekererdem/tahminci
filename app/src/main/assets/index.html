@@ -243,18 +243,29 @@ const NICE = { Fenerbahce: "Fenerbahçe", Besiktas: "Beşiktaş", Buyuksehyr: "B
   "Sociedad": "Real Sociedad", "Betis": "Real Betis", "Vallecano": "Rayo Vallecano", "Espanol": "Espanyol", "Bayern Munich": "Bayern Münih",
   "M'gladbach": "Mönchengladbach", Peterboro: "Peterborough", "Milton Keynes Dons": "MK Dons", "Sheffield Weds": "Sheffield Wednesday", QPR: "QPR", "Ein Frankfurt": "Eintracht Frankfurt", "FC Koln": "Köln", "Paris SG": "PSG", "Sp Lisbon": "Sporting Lizbon" };
 const TEAM = (t) => NICE[t] || t;
+// Kupa modu: takım kimliği "LİG|Takım"
+const CUP = "CUP";
+const splitId = (x) => (x.includes("|") ? x.split("|") : [null, x]);
+// İki takım için ön-maç parametreleri: aynı ligse normal model, değilse ligler arası model
+function preP(hc, h, ac, a, adj) {
+  if (hc === ac) return Engine.prematch(R.leagues[hc], h, a, adj);
+  return Engine.crossP(R.leagues[hc], hc, h, R.leagues[ac], ac, a, adj);
+}
 function fillLeagues() {
   const cur = $("league").value;
-  $("league").innerHTML = Object.keys(R.leagues).map((c) => `<option value="${c}">${R.leagues[c].name}</option>`).join("");
-  if (R.leagues[cur]) $("league").value = cur;
+  $("league").innerHTML = `<option value="${CUP}">🏆 Kupa / Avrupa (farklı ligler)</option>` + Object.keys(R.leagues).map((c) => `<option value="${c}">${R.leagues[c].name}</option>`).join("");
+  $("league").value = R.leagues[cur] || cur === CUP ? cur : "T1";
   fillTeams();
 }
 function fillTeams() {
-  const L = R.leagues[$("league").value]; const o = L.teams.map((t) => `<option value="${t.replace(/"/g, "&quot;")}">${TEAM(t)}</option>`).join("");
+  const lg = $("league").value, q = (t) => t.replace(/"/g, "&quot;");
+  let o;
+  if (lg === CUP) o = Object.keys(R.leagues).map((c) => `<optgroup label="${R.leagues[c].name}">${R.leagues[c].teams.map((t) => `<option value="${c}|${q(t)}">${TEAM(t)}</option>`).join("")}</optgroup>`).join("");
+  else o = R.leagues[lg].teams.map((t) => `<option value="${q(t)}">${TEAM(t)}</option>`).join("");
   $("home").innerHTML = o; $("away").innerHTML = o; $("away").selectedIndex = 1; showForm();
 }
 function formHtml(t) {
-  const L = R.leagues[$("league").value], f = (L.form && L.form[t]) || "";
+  const [c, tt] = splitId(t), L = R.leagues[c || $("league").value]; t = tt; const f = (L && L.form && L.form[t]) || "";
   return f ? "Form " + [...f].map((c) => `<span class="f${c}">${c}</span>`).join("") : "";
 }
 function showForm() { $("formH").innerHTML = formHtml($("home").value); $("formA").innerHTML = formHtml($("away").value); }
@@ -457,11 +468,13 @@ function htftText(k, h, a) {
 }
 function runSim() {
   if (!R) return;
-  const lg = $("league").value, hv = $("home").value, av = $("away").value, h = TEAM(hv), a = TEAM(av);
-  if (hv === av) { Android.toast("İki farklı takım seç"); return; }
+  const lg = $("league").value, hid = $("home").value, aid = $("away").value;
+  if (hid === aid) { Android.toast("İki farklı takım seç"); return; }
+  const [hc0, hv] = splitId(hid), [ac0, av] = splitId(aid), hc = hc0 || lg, ac = ac0 || lg, h = TEAM(hv), a = TEAM(av);
   const adj = { home: $("adjH").value / 100, away: $("adjA").value / 100 };
-  const sim = Engine.simulate(R.leagues[lg], hv, av, Math.max(simN, 20000), adj), s = Engine.summarize(sim), cp = couponPicks(sim, h, a);
-  let html = `${couponHtml(cp)}
+  const sim = Engine.simulateP(preP(hc, hv, ac, av, adj), Math.max(simN, 20000)), s = Engine.summarize(sim), cp = couponPicks(sim, h, a);
+  const cupNote = hc !== ac ? `<div class="card muted" style="font-size:12px">🏆 Farklı liglerin takımları: ${R.leagues[hc].name} ve ${R.leagues[ac].name}. Ligler arası güç farkı yaklaşık katsayılarla hesaplandı, bu tahminler normal lig maçlarından daha az kesin.</div>` : "";
+  let html = `${cupNote}${couponHtml(cp)}
     <button class="ghost" style="width:100%;margin-top:4px" onclick="findB()">📺 Eksikleri getir ve canlı takip et</button>
     <details class="card" style="margin-top:14px"><summary><b>Tüm ihtimaller</b> <span class="muted">(maç ${simN.toLocaleString("tr-TR")} kere oynatıldı)</span></summary>
     <div class="sec">Maç sonucu</div>${line(h + " kazanır", s.ms["1"])}${line("Berabere biter", s.ms.X)}${line(a + " kazanır", s.ms["2"])}
@@ -475,7 +488,7 @@ function runSim() {
       ${line(h + " daha çok korner kullanır", s.corners.more.ev)}${line(a + " daha çok korner kullanır", s.corners.more.dep)}` : ""}
     ${s.cards ? `<div class="sec">Sarı kart</div>${s.cards.lines.slice(1, 4).map(([l, p]) => line(`Maçta en az ${Math.floor(l) + 1} sarı kart çıkar`, p)).join("")}` : ""}
     </details>`;
-  savePicks({ league: lg, home: hv, away: av, homeLabel: h, awayLabel: a }, (cp.main ? [{ ...cp.main, text: "⭐ " + cp.main.text }] : []).concat(cp.verdict.map((v) => ({ ...v, text: v.k + ": " + v.v }))));
+  savePicks(hc === ac ? { league: hc, home: hv, away: av, homeLabel: h, awayLabel: a } : { league: CUP, home: hv, away: av, homeLabel: h, awayLabel: a }, (cp.main ? [{ ...cp.main, text: "⭐ " + cp.main.text }] : []).concat(cp.verdict.map((v) => ({ ...v, text: v.k + ": " + v.v }))));
   $("simOut").innerHTML = html;
   setTimeout(() => $("simOut").scrollIntoView({ behavior: "smooth" }), 50);
 }
@@ -502,7 +515,7 @@ let finding = false;
 // Simülasyonda seçilen maçı Bilyoner listesinde bulur (önce maç öncesi bülten, sonra canlı)
 async function findB(h, a) {
   if (finding || !R) return; finding = true; liveLoaded = false;
-  h = h || $("home").value; a = a || $("away").value;
+  h = h || splitId($("home").value)[1]; a = a || splitId($("away").value)[1];
   const hn = TEAM(h), an = TEAM(a);
   document.querySelector('nav button[data-t="live"]').click();
   const msg = (t) => ($("liveOut").innerHTML = `<div class="card" style="text-align:center"><b>${hn} – ${an}</b><div class="muted" style="margin-top:6px">${t}</div></div>`);
@@ -597,16 +610,16 @@ function missingCard(st, imp) {
 }
 
 function renderLive(r) {
-  const st = r.state, L = R.leagues[st.league];
+  const st = r.state, hc = st.league, ac = st.awayLeague || st.league, L = R.leagues[hc], La = R.leagues[ac];
   let head, info = "", body = "", mcard = "";
   if (r.missing) {
     const se = L.season || {};
-    const imp = { home: teamImpact(r.missing.home, se[st.home]), away: teamImpact(r.missing.away, se[st.away]) };
+    const imp = { home: teamImpact(r.missing.home, se[st.home]), away: teamImpact(r.missing.away, (La.season || {})[st.away]) };
     st.adj = { home: imp.home.att, away: imp.away.att, homeDef: imp.home.def, awayDef: imp.away.def };
     mcard = missingCard(st, imp);
   }
   if (st.live) {
-    const sim = Engine.live(L, st.home, st.away, st);
+    const sim = Engine.liveP(preP(hc, st.home, ac, st.away, st.adj), st);
     head = `<div class="score"><div class="t">${st.homeLabel}</div><div style="text-align:center"><div class="s">${st.goals[0]} - ${st.goals[1]}</div><span class="min">${st.halftime ? "İY" : st.minute + "'"}</span></div><div class="t">${st.awayLabel}</div></div>`;
     if (st.xg || st.corners) head += `<div class="stats">
       ${st.xg ? `<div>${st.xg[0]}</div><div>xG</div><div>${st.xg[1]}</div>` : ""}
@@ -619,14 +632,14 @@ function renderLive(r) {
     body = `<div class="sec">🎯 Reis, maçın kalanı için</div>${picks.length ? picks.map((c) => couponCard(c)).join("") : '<div class="card muted">Şu an güzel oranlı bir şey göremiyorum reis.</div>'}`;
   } else {
     // Maç öncesi: Simülasyon ekranının aynısı (sadece takım verisi)
-    const h = st.homeLabel, a = st.awayLabel, sm = Engine.simulate(L, st.home, st.away, 20000, st.adj), s = Engine.summarize(sm);
+    const h = st.homeLabel, a = st.awayLabel, sm = Engine.simulateP(preP(hc, st.home, ac, st.away, st.adj), 20000), s = Engine.summarize(sm);
     const cp = couponPicks(sm, h, a);
-    savePicks(st, (cp.main ? [{ ...cp.main, text: "⭐ " + cp.main.text }] : []).concat(cp.verdict.map((v) => ({ ...v, text: v.k + ": " + v.v }))));
+    savePicks(st.leagueMismatch ? { ...st, league: CUP } : st, (cp.main ? [{ ...cp.main, text: "⭐ " + cp.main.text }] : []).concat(cp.verdict.map((v) => ({ ...v, text: v.k + ": " + v.v }))));
     head = `<div class="score"><div class="t">${h}</div><div style="text-align:center"><span class="tag">MAÇ ÖNCESİ</span></div><div class="t">${a}</div></div>`;
     info = `<div class="muted" style="font-size:12px;margin-top:6px">Maç başlayınca bu ekran canlıya döner.</div>`;
     body = couponHtml(cp);
   }
-  $("liveOut").innerHTML = `<div class="card">${head}${st.leagueMismatch ? '<div class="tag warn">Takımlar farklı liglerden eşleşti, kontrol et</div>' : ""}${info}</div>
+  $("liveOut").innerHTML = `<div class="card">${head}${st.leagueMismatch ? '<div class="muted" style="font-size:12px;margin-top:6px">🏆 Farklı liglerin takımları, ligler arası model kullanıldı.</div>' : ""}${info}</div>
     ${mcard}${body}<div class="muted" style="text-align:center;margin:8px 0 14px">Tahminler takımların verisinden ve eksiklerden. Garanti değildir.</div>`;
 }
 // Canlı: maçın kalanı için her konudan bir cümle (sadece model)
@@ -679,7 +692,11 @@ function dayMatches(off) {
   const target = new Date(); target.setDate(target.getDate() + off); const key = localDay(target), out = [];
   for (const code in R.leagues) for (const f of R.leagues[code].fixtures || []) {
     const t = new Date(f[0]); if (localDay(t) !== key) continue;
-    out.push({ code, time: t, home: f[1], away: f[2] });
+    out.push({ code, hc: code, ac: code, time: t, home: f[1], away: f[2] });
+  }
+  for (const f of R.cups || []) {
+    const t = new Date(f[0]); if (localDay(t) !== key || !R.leagues[f[2]] || !R.leagues[f[4]]) continue;
+    out.push({ code: CUP, cup: f[1], hc: f[2], home: f[3], ac: f[4], away: f[5], time: t });
   }
   return out.sort((a, b) => a.time - b.time || a.code.localeCompare(b.code));
 }
@@ -699,8 +716,8 @@ function human(k, v) {
 }
 // Bir maç için en sağlam tek tahmin: maç tahmini satırları + ⭐ öneri içinden %66-88 arası en yüksek
 function bestForMatch(m) {
-  const L = R.leagues[m.code], h = TEAM(m.home), a = TEAM(m.away);
-  const sim = Engine.simulate(L, m.home, m.away, 12000), cp = couponPicks(sim, h, a);
+  const h = TEAM(m.home), a = TEAM(m.away);
+  const sim = Engine.simulateP(preP(m.hc, m.home, m.ac, m.away), 12000), cp = couponPicks(sim, h, a);
   const all = cp.verdict.map((v) => { const t = human(v.k, v.v); return { text: t, short: t, k: v.k, p: v.p, mk: v.mk, pk: v.pk }; });
   if (cp.main) all.push({ text: "⭐ " + cp.main.text, short: cp.main.text, k: "⭐", p: cp.main.p, mk: cp.main.mk, pk: cp.main.pk });
   const pool = all.filter((x) => x.p >= 0.66 && x.p <= 0.88 && x.k !== "Sarı kart");
@@ -733,9 +750,9 @@ function renderToday() {
   for (const r of rows) {
     if (r.code !== lastL && false) {}
     const started = r.time <= now;
-    html += `<div class="card" style="padding:12px;cursor:pointer" onclick="openMatch('${r.code}', ${JSON.stringify(r.home).replace(/"/g, "&quot;")}, ${JSON.stringify(r.away).replace(/"/g, "&quot;")})">
+    html += `<div class="card" style="padding:12px;cursor:pointer" onclick="openMatch('${r.code}', ${JSON.stringify(r.cup ? r.hc + "|" + r.home : r.home).replace(/"/g, "&quot;")}, ${JSON.stringify(r.cup ? r.ac + "|" + r.away : r.away).replace(/"/g, "&quot;")})">
       <div class="row"><b>${r.h} – ${r.a}</b><span class="muted" style="flex:0 0 auto">${started ? "başladı" : hm(r.time)}</span></div>
-      <div class="muted" style="font-size:12px">${R.leagues[r.code].name}</div>
+      <div class="muted" style="font-size:12px">${r.cup ? "🏆 " + r.cup : R.leagues[r.code].name}</div>
       ${r.best ? `<div style="margin-top:6px;font-size:14px">🎯 ${r.best.text} <span class="muted">%${Math.round(r.best.p * 100)}</span></div>` : '<div class="muted" style="margin-top:6px;font-size:13px">Net tahmin yok</div>'}
     </div>`;
   }
@@ -748,7 +765,7 @@ function openMatch(code, h, a) {
 }
 // Günün kuponunu karneye kaydet (her maç için seçilen tahmin)
 function saveKupon(kupon) {
-  for (const r of kupon) if (r.best.mk) savePicks({ league: r.code, home: r.home, away: r.away, homeLabel: r.h, awayLabel: r.a }, [{ ...r.best, text: "🎟️ " + r.best.text }], true);
+  for (const r of kupon) if (r.best.mk) savePicks({ league: r.cup ? CUP : r.code, home: r.home, away: r.away, homeLabel: r.h, awayLabel: r.a }, [{ ...r.best, text: "🎟️ " + r.best.text }], true);
 }
 
 // ---------- Karne: maç öncesi önerileri sakla, sonuç gelince işaretle ----------
@@ -774,8 +791,10 @@ function savePicks(st, picks, merge) {
 function settleAll() {
   if (!R) return; const k = loadK(); let changed = false;
   for (const m of k) {
-    if (m.result) continue; const L = R.leagues[m.league]; if (!L || !L.recent) continue;
-    const r = L.recent.find((x) => x[1] === m.home && x[2] === m.away && x[0] >= addDays(m.date, -1) && x[0] <= addDays(m.date, 10));
+    if (m.result) continue;
+    const rec = m.league === CUP ? (R.cupRecent || []).map((x) => [x[0], x[1], x[2], x[3], x[4], null, null, null, null]) : (R.leagues[m.league] || {}).recent;
+    if (!rec) continue;
+    const r = rec.find((x) => x[1] === m.home && x[2] === m.away && x[0] >= addDays(m.date, -1) && x[0] <= addDays(m.date, 10));
     if (!r) continue;
     m.result = { date: r[0], fh: r[3], fa: r[4], hh: r[5], ha: r[6], ch: r[7], ca: r[8] };
     for (const p of m.picks) p.ok = Engine.settle(p.mk, p.pk, m.result);

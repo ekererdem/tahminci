@@ -73,8 +73,36 @@
     return { lh, la, rho: L.dc.rho, share, corner: glm(L.corner, home, away), yellow: glm(L.yellow, home, away) };
   }
 
-  function simulate(L, home, away, n, adj, seed) {
-    n = n || 10000; const r = rng(seed || 42), P = prematch(L, home, away, adj);
+  function simulate(L, home, away, n, adj, seed) { return simulateP(prematch(L, home, away, adj), n, seed); }
+
+  // ---------- Kupa / Avrupa: farklı liglerden iki takım ----------
+  // Lig güç katsayısı (Opta lig güç sıralamasına dayalı yaklaşık puan; Premier Lig = 87)
+  const LEAGUE_RATING = { E0: 87, SP1: 84, I1: 84, D1: 83.5, F1: 81, P1: 77, N1: 77, B1: 75, T1: 75, E1: 74, G1: 72,
+    D2: 71, SP2: 71, I2: 70, F2: 69, SC0: 69, E2: 66, E3: 61 };
+  const PER_POINT = 0.03; // 1 puan fark ≈ gol beklentisinde %3
+  const mean = (o) => { const v = Object.values(o); return v.reduce((a, b) => a + b, 0) / v.length; };
+  function crossP(Lh, ch, h, La, ca, a, adj, neutral) {
+    adj = adj || {};
+    const muH = mean(Lh.dc.def), muA = mean(La.dc.def), mu = (muH + muA) / 2;
+    const ha = neutral ? 0 : (Lh.dc.home + La.dc.home) / 2;
+    const dS = PER_POINT * ((LEAGUE_RATING[ch] || 70) - (LEAGUE_RATING[ca] || 70));
+    let lh = Math.exp(mu + ha + (Lh.dc.att[h] || 0) + ((La.dc.def[a] || muA) - muA) + dS);
+    let la = Math.exp(mu + (La.dc.att[a] || 0) + ((Lh.dc.def[h] || muH) - muH) - dS);
+    lh *= (adj.home || 1) * (adj.awayDef || 1); la *= (adj.away || 1) * (adj.homeDef || 1);
+    // takımın kendi ligindeki hızı + rakibin (kendi ligine göre) savunma etkisi
+    const one = (k, isHome) => {
+      const Lt = isHome ? Lh : La, Lo = isHome ? La : Lh, t = isHome ? h : a, o = isHome ? a : h, m = Lt[k], mo = Lo[k];
+      if (!m || !mo) return null;
+      return Math.exp(m.c + (isHome ? m.h : 0) + (m.att[t] || 0) + mean(m.def) + ((mo.def[o] || 0) - mean(mo.def)));
+    };
+    const share = [true, false].map((isH) => { const x = one("ht", isH), y = one("h2", isH); return x && y ? x / (x + y) : 0.44; });
+    const cor = Lh.corner && La.corner ? [one("corner", true), one("corner", false)] : null;
+    const yel = Lh.yellow && La.yellow ? [one("yellow", true), one("yellow", false)] : null;
+    return { lh, la, rho: (Lh.dc.rho + La.dc.rho) / 2, share, corner: cor, yellow: yel };
+  }
+
+  function simulateP(P, n, seed) {
+    n = n || 10000; const r = rng(seed || 42);
     const M = scoreMatrix(P.lh, P.la, P.rho), G = M.length, cum = []; let c = 0;
     for (let x = 0; x < G; x++) for (let y = 0; y < G; y++) { c += M[x][y]; cum.push(c); }
     const S = { fh: new Int8Array(n), fa: new Int8Array(n), hh: new Int8Array(n), ha: new Int8Array(n),
@@ -135,9 +163,10 @@
   function profMin(a, b) { let s = 0; for (let m = a; m < b; m++) s += cprof(m + 0.5); return s; }
   function upd(pre90, obs, minute, K) { return (pre90 / 90 * K + obs) / (K + minute) * 90; }
 
-  function live(L, home, away, st, n, seed) {
+  function live(L, home, away, st, n, seed) { return liveP(prematch(L, home, away, st.adj), st, n, seed); }
+  function liveP(P, st, n, seed) {
     // st = {minute, goals:[h,a], xg:[h,a]|null, corners:[h,a]|null, reds:[h,a], stoppage}
-    n = n || 30000; const r = rng(seed || 7), P = prematch(L, home, away, st.adj);
+    n = n || 30000; const r = rng(seed || 7);
     const minute = Math.min(st.minute, 95), stop = st.stoppage == null ? 5 : st.stoppage;
     const rem = Math.max(90 + stop - minute, 1), g = st.goals, reds = st.reds || [0, 0];
     const state = (i) => (g[i] > g[1 - i] ? "lead" : g[i] < g[1 - i] ? "trail" : "draw");
@@ -235,6 +264,6 @@
     return null;
   }
 
-  const api = { settle, simulate, summarize, live, liveMarkets, preMarkets, compare, prematch, scoreMatrix, LIVE };
+  const api = { settle, simulate, simulateP, crossP, liveP, LEAGUE_RATING, summarize, live, liveMarkets, preMarkets, compare, prematch, scoreMatrix, LIVE };
   if (typeof module !== "undefined") module.exports = api; else root.Engine = api;
 })(this);

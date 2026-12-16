@@ -84,7 +84,7 @@
     if (found.length >= 2) {
       const [h, a] = found;
       st.home = h.m.team; st.away = a.m.team; st.league = h.m.code; st.homeLabel = head[h.i]; st.awayLabel = head[a.i];
-      st.leagueMismatch = h.m.code !== a.m.code;
+      st.leagueMismatch = h.m.code !== a.m.code; st.awayLeague = a.m.code;
       const mid = head.slice(h.i + 1, a.i), after = head.slice(a.i + 1);
       const mi = mid.findIndex((s) => /^\d+(\+\d+)?'$/.test(s) || s === "İY" || s === "DA" || s === "Devre Arası");
       if (mi >= 0) {
