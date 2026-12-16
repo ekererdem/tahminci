@@ -387,7 +387,7 @@ function couponPicks(sim, h, a) {
   vpick(h + " golü", [["Gol atar", (i) => S.fh[i] > 0, "Ev Gol 0,5", "Üst"], ["Gol atamaz", (i) => S.fh[i] === 0, "Ev Gol 0,5", "Alt"], ["En az 2 gol atar", (i) => S.fh[i] >= 2, "Ev Gol 1,5", "Üst"], ["En fazla 1 gol atar", (i) => S.fh[i] <= 1, "Ev Gol 1,5", "Alt"]]);
   vpick(a + " golü", [["Gol atar", (i) => S.fa[i] > 0, "Dep Gol 0,5", "Üst"], ["Gol atamaz", (i) => S.fa[i] === 0, "Dep Gol 0,5", "Alt"], ["En az 2 gol atar", (i) => S.fa[i] >= 2, "Dep Gol 1,5", "Üst"], ["En fazla 1 gol atar", (i) => S.fa[i] <= 1, "Dep Gol 1,5", "Alt"]]);
   // 8. İkinci yarı
-  vpick("2. yarı", [["Daha çok gol 2. yarıda", (i) => S.fh[i] + S.fa[i] - S.hh[i] - S.ha[i] > S.hh[i] + S.ha[i], "2Y Fazla", "Evet"], ["2. yarıda gol olur", (i) => S.fh[i] + S.fa[i] - S.hh[i] - S.ha[i] > 0, "2Y Gol 0,5", "Üst"]]);
+  vpick("2. yarı", [["Daha çok gol 2. yarıda", (i) => S.fh[i] + S.fa[i] - S.hh[i] - S.ha[i] > S.hh[i] + S.ha[i], "2Y Fazla", "Evet"]]);
   // 9-10. Korner
   if (sim.hasCorner) {
     vpick("Korner sayısı", [7, 8, 9, 10, 11].flatMap((k) => [[`${k},5 ÜST (en az ${k + 1})`, (i) => S.ch[i] + S.ca[i] > k, `Korner ${k},5`, "Üst"], [`${k},5 ALT (en fazla ${k})`, (i) => S.ch[i] + S.ca[i] <= k, `Korner ${k},5`, "Alt"]]));
