@@ -36,6 +36,29 @@ FIX_ALIAS = {"manchester united": "Man United", "manchester city": "Man City", "
     "olympiacos": "Olympiakos", "aek athens": "AEK", "heart of midlothian": "Hearts", "union st gilloise": "St. Gilloise",
     "royal antwerp": "Antwerp", "amed sfk": "Amedspor", "amed": "Amedspor", "oh leuven": "Oud-Heverlee Leuven", "oud heverlee leuven": "Oud-Heverlee Leuven", "vitoria guimaraes": "Guimaraes", "sc braga": "Braga", "milton keynes dons": "Milton Keynes Dons"}
 
+COUNTRY = {"T1": "TUR", "E0": "ENG", "E1": "ENG", "E2": "ENG", "E3": "ENG", "SP1": "ESP", "SP2": "ESP", "I1": "ITA", "I2": "ITA",
+           "D1": "GER", "D2": "GER", "F1": "FRA", "F2": "FRA", "N1": "NED", "B1": "BEL", "P1": "POR", "G1": "GRE", "SC0": "SCO"}
+# Kupa / Avrupa maçları (ESPN kısa adı: uygulamadaki adı). Bilinmeyen adresler sessizce atlanır.
+CUPS = {"uefa.champions": "Şampiyonlar Ligi", "uefa.europa": "Avrupa Ligi", "uefa.europa.conf": "Konferans Ligi",
+        "eng.league_cup": "İngiltere Lig Kupası", "eng.fa": "FA Cup", "esp.copa_del_rey": "İspanya Kral Kupası",
+        "ita.coppa_italia": "İtalya Kupası", "ger.dfb_pokal": "Almanya Kupası", "fra.coupe_de_france": "Fransa Kupası",
+        "tur.cup": "Türkiye Kupası", "tur.turkish_cup": "Türkiye Kupası", "tur.2.cup": "Türkiye Kupası",
+        "ned.cup": "Hollanda Kupası", "por.taca.portugal": "Portekiz Kupası", "sco.tennents": "İskoçya Kupası"}
+
+def fetch_elo(today):
+    """ClubElo: Avrupa'daki tüm kulüpler aynı ölçekte (farklı liglerin takımlarını karşılaştırmak için)."""
+    for d in (today, today - dt.timedelta(days=1)):
+        for base in ("http://api.clubelo.com/", "https://api.clubelo.com/"):
+            try:
+                raw = urllib.request.urlopen(urllib.request.Request(base + d.isoformat(), headers={"User-Agent": "Mozilla/5.0"}), timeout=60).read()
+                df = pd.read_csv(io.BytesIO(raw))
+                df = df[df.Elo.notna()]
+                print(f"ClubElo: {len(df)} kulüp ({d})")
+                return {r.Club: [round(float(r.Elo)), r.Country] for r in df.itertuples()}
+            except Exception as e:
+                print(f"ClubElo {base}{d} alınamadı: {e}")
+    return {}
+
 def _n(s):
     import unicodedata, re
     s = unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode().lower().replace("'", "")
@@ -172,6 +195,7 @@ def main():
     mode, outp = sys.argv[1], sys.argv[-1]
     today = dt.date.today()
     res = {"generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "leagues": {}}
+    elo = fetch_elo(today) if mode == "--download" else {}
     for code, name in LEAGUES.items():
         if mode == "--download":
             d = download(code, today)
@@ -183,8 +207,51 @@ def main():
         if mode == "--download":
             # programdaki takım eşleşmesi için ligdeki tüm takımlar (yeni çıkanlar dahil)
             m["fixtures"] = fixtures(code, sorted(set(m["dc"]["att"].keys())), today)
+        if elo:  # takımın ClubElo adı ve puanı
+            pool = [c for c, v in elo.items() if v[1] == COUNTRY.get(code)]
+            m["elo"] = {}
+            for t in m["teams"]:
+                e = match_team([t], pool)
+                if e: m["elo"][t] = [elo[e][0], e]
+                else: print(f"  {code} Elo eşleşmedi: {t}")
         res["leagues"][code] = m
         print(f"{code}: {len(m['teams'])} takim, {m['matches']} mac, rho={m['dc']['rho']}")
+    if elo:
+        # Elo adı -> bizim lig/takım (kupa maçında o takımın korner/kart bilgisini kullanmak için)
+        mine = {}
+        for code, L in res["leagues"].items():
+            for t, (e, nm) in L.get("elo", {}).items(): mine[nm] = [code, t]
+        res["eloAll"] = {c: [v[0], v[1]] + mine.get(c, [None, None]) for c, v in elo.items() if v[0] >= 1300 or c in mine}
+        cups, cupres = [], []
+        allc = list(res["eloAll"].keys())
+        import json as _j
+        for slug, cname in CUPS.items():
+            n_ok = 0
+            for k in range(-7, 4):
+                d = (today + dt.timedelta(days=k)).strftime("%Y%m%d")
+                url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard?dates={d}"
+                try:
+                    j = _j.loads(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40).read())
+                except Exception as e:
+                    if k == 0: print(f"  {slug}: adres yok ({e})")
+                    break
+                for ev in j.get("events", []):
+                    comp = ev["competitions"][0]
+                    side = {c["homeAway"]: c for c in comp["competitors"]}
+                    hn, an = side["home"]["team"], side["away"]["team"]
+                    h = match_team([hn.get("displayName"), hn.get("shortDisplayName")], allc)
+                    a = match_team([an.get("displayName"), an.get("shortDisplayName")], allc)
+                    if not h or not a or h == a:
+                        print(f"  {slug} eşleşmedi: {hn.get('displayName')} - {an.get('displayName')} -> {h} / {a}"); continue
+                    st = comp.get("status", {}).get("type", {})
+                    if k >= 0 and st.get("state") == "pre":
+                        cups.append([ev["date"], cname, h, a, hn.get("displayName"), an.get("displayName")]); n_ok += 1
+                    elif st.get("completed"):
+                        try: cupres.append([ev["date"][:10], h, a, int(side["home"]["score"]), int(side["away"]["score"])])
+                        except Exception: pass
+            if n_ok: print(f"  {slug}: {n_ok} maç programda")
+        res["cups"], res["cupRecent"] = cups, cupres
+        print(f"Kupa: {len(cups)} yaklaşan, {len(cupres)} sonuç")
     with open(outp, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, separators=(",", ":"))
 
