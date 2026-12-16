@@ -219,8 +219,9 @@ def main():
     if mode == "--download":
         # Kupa / Avrupa maçları: iki takım da bizim liglerimizdeyse
         allteams = {}
+        # Yalnızca takımın ŞU AN oynadığı lig (son 60 gün); küme düşen/çıkan takım eski ligine eşlenmesin
         for code, L in res["leagues"].items():
-            for t in L["dc"]["att"].keys(): allteams.setdefault(t, code)
+            for t in L["teams"]: allteams.setdefault(t, code)
         names = list(allteams.keys())
         cups, cupres = [], []
         import json as _j
