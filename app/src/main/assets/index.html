@@ -229,12 +229,12 @@ async function loadRemote(manual) {
   if (!t) { if (manual) Android.toast("Veri indirilemedi (internet?)"); return; }
   try {
     const j = JSON.parse(t);
-    if (!R || j.generated !== R.generated || manual) {
+    if (!R || j.generated !== R.generated) {
       try { localStorage.setItem("ratings", t); } catch (e) {}
       const keep = [$("league").value, $("home").value, $("away").value];
-      setData(j, "uzak"); if (R.leagues[keep[0]]) { $("league").value = keep[0]; fillTeams(); $("home").value = keep[1]; $("away").value = keep[2]; showForm(); }
-      if (manual) Android.toast("Veri güncellendi: " + j.generated);
-    }
+      setData(j, "uzak"); if (R.leagues[keep[0]] || keep[0] === CUP) { $("league").value = keep[0]; fillTeams(); $("home").value = keep[1]; $("away").value = keep[2]; showForm(); }
+      if (manual) Android.toast("Veri güncellendi ✓ (" + j.generated + ")");
+    } else if (manual) Android.toast("Veri zaten güncel ✓");
   } catch (e) { if (manual) Android.toast("Veri okunamadı"); }
 }
 const NICE = { Fenerbahce: "Fenerbahçe", Besiktas: "Beşiktaş", Buyuksehyr: "Başakşehir", Goztep: "Göztepe", Genclerbirligi: "Gençlerbirliği",
@@ -835,9 +835,10 @@ async function checkUpdate(manual) {
 }
 async function updateNow() {
   $("hdrUpd").textContent = "Bakılıyor…";
+  await loadRemote(true); // önce maç verisini yenile
   const r = await call("checkUpdate");
   if (r && r !== "none") { $("updBox").classList.remove("hide"); $("updTxt").textContent = "Sürüm " + r; $("hdrUpd").textContent = "İndiriliyor…"; Android.installUpdate(); }
-  else { $("hdrUpd").textContent = "⟳ Güncelle"; Android.toast(r === "none" ? "Uygulama güncel (" + Android.appVersion() + ")" : "Kontrol edilemedi"); }
+  else { $("hdrUpd").textContent = "⟳ Güncelle"; if (r !== "none") Android.toast("Uygulama sürümü kontrol edilemedi"); }
 }
 function installUpdate() { $("updBtn").textContent = "İndiriliyor…"; Android.installUpdate(); }
 window.onUpdateProgress = (p) => { const t = p >= 0 ? "%" + p : p === -2 ? "Hata" : "İndiriliyor…"; $("updBtn").textContent = t; $("hdrUpd").textContent = p === -2 ? "⟳ Güncelle" : t; };
