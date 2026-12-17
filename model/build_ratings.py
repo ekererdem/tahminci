@@ -225,8 +225,12 @@ def main():
         names = list(allteams.keys())
         cups, cupres = [], []
         import json as _j
+        SECOND = {"E1", "E2", "E3", "D2", "I2", "SP2", "F2"}
+        names_top = [t for t in names if allteams[t] not in SECOND]
         for slug, cname in CUPS.items():
             n_ok = 0
+            # Avrupa kupalarında 2. lig takımı olmaz: "Red Star Belgrade" Paris'in Red Star'ı ile eşleşmesin
+            cand = names_top if slug.startswith("uefa") else names
             for k in range(-7, 4):
                 d = (today + dt.timedelta(days=k)).strftime("%Y%m%d")
                 url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard?dates={d}"
@@ -239,12 +243,13 @@ def main():
                     comp = ev["competitions"][0]
                     side = {c["homeAway"]: c for c in comp["competitors"]}
                     hn, an = side["home"]["team"], side["away"]["team"]
-                    h = match_team([hn.get("displayName"), hn.get("shortDisplayName")], names)
-                    a = match_team([an.get("displayName"), an.get("shortDisplayName")], names)
+                    h = match_team([hn.get("displayName"), hn.get("shortDisplayName")], cand)
+                    a = match_team([an.get("displayName"), an.get("shortDisplayName")], cand)
                     if not h or not a or h == a: continue   # en az bir takım bizim liglerde değil
                     st = comp.get("status", {}).get("type", {})
                     if k >= 0 and st.get("state") == "pre":
                         cups.append([ev["date"], cname, allteams[h], h, allteams[a], a]); n_ok += 1
+                        print(f"    {hn.get('displayName')} -> {h} ({allteams[h]}) | {an.get('displayName')} -> {a} ({allteams[a]})")
                     elif st.get("completed"):
                         try: cupres.append([ev["date"][:10], h, a, int(side["home"]["score"]), int(side["away"]["score"])])
                         except Exception: pass
