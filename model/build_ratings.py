@@ -25,7 +25,7 @@ ESPN = {"T1": "tur.1", "E0": "eng.1", "E1": "eng.2", "E2": "eng.3", "E3": "eng.4
         "I1": "ita.1", "I2": "ita.2", "D1": "ger.1", "D2": "ger.2", "F1": "fra.1", "F2": "fra.2", "N1": "ned.1",
         "B1": "bel.1", "P1": "por.1", "G1": "gre.1", "SC0": "sco.1"}
 # ESPN adı -> football-data adı (benzerlikle bulunamayanlar)
-FIX_ALIAS = {"manchester united": "Man United", "manchester city": "Man City", "nottingham forest": "Nott'm Forest",
+FIX_ALIAS = {"athletic club": "Ath Bilbao", "stade rennais": "Rennes", "sporting gijon": "Sp Gijon", "real sporting gijon": "Sp Gijon", "manchester united": "Man United", "manchester city": "Man City", "nottingham forest": "Nott'm Forest",
     "wolverhampton wanderers": "Wolves", "atletico madrid": "Ath Madrid", "athletic club": "Ath Bilbao", "real sociedad": "Sociedad",
     "real betis": "Betis", "rayo vallecano": "Vallecano", "espanyol": "Espanol", "borussia monchengladbach": "M'gladbach",
     "eintracht frankfurt": "Ein Frankfurt", "fc cologne": "FC Koln", "1 fc koln": "FC Koln", "paris saint germain": "Paris SG",
@@ -83,6 +83,31 @@ def match_team(names, teams):
             elif n.split()[0] == x.split()[0] and len(x.split()[0]) > 3: s = max(s, 0.75)
             if s > bs: bs, best = s, t
     return best if bs >= 0.7 else None
+
+def match_cup(names, teams, loose):
+    """Kupa eşleştirmesi: alt lig/amatör takımlar yanlışlıkla bizim takımlara bağlanmasın diye sıkı."""
+    import difflib
+    if any(w in ("ii", "b", "u19", "u21", "u23", "reserves", "youth") for nm in names if nm for w in _n(nm).split()): return None
+    tn = {t: _n(t) for t in teams}
+    for nm in names:
+        a = FIX_ALIAS.get(_n(nm))
+        if a in teams: return a
+    for nm in names:
+        n = _n(nm)
+        for t, x in tn.items():
+            if n == x: return t
+    best, bs = None, 0
+    for nm in names:
+        n = _n(nm)
+        for t, x in tn.items():
+            r = difflib.SequenceMatcher(None, n, x).ratio()
+            if loose and (n.startswith(x + " ") or x.startswith(n + " ")): r = max(r, 0.9)
+            # "AJ Auxerre" -> Auxerre, "NEC Nijmegen" -> Nijmegen; ama "Excelsior '31" (amatör) -> değil
+            nw, xw = n.split(), x.split()
+            if len(x) >= 5 and len(nw) > len(xw) and not any(w.isdigit() or w in ("ii", "b", "u19", "u21", "u23", "reserves", "youth") for w in nw) and any(nw[i:i + len(xw)] == xw for i in range(len(nw))):
+                r = max(r, 0.9)
+            if r > bs: bs, best = r, t
+    return best if bs >= 0.88 else None
 
 def fixtures(code, teams, today):
     import json as _j
@@ -230,7 +255,10 @@ def main():
         for slug, cname in CUPS.items():
             n_ok = 0
             # Avrupa kupalarında 2. lig takımı olmaz: "Red Star Belgrade" Paris'in Red Star'ı ile eşleşmesin
-            cand = names_top if slug.startswith("uefa") else names
+            uefa = slug.startswith("uefa")
+            ctry = {"eng": "ENG", "esp": "ESP", "ita": "ITA", "ger": "GER", "fra": "FRA", "tur": "TUR", "ned": "NED", "por": "POR", "sco": "SCO"}.get(slug.split(".")[0])
+            # Yerel kupada sadece o ülkenin takımları aday (Valenciennes -> Valencia olmasın)
+            cand = names_top if uefa else [t for t in names if COUNTRY[allteams[t]] == ctry]
             for k in range(-7, 4):
                 d = (today + dt.timedelta(days=k)).strftime("%Y%m%d")
                 url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard?dates={d}"
@@ -243,8 +271,8 @@ def main():
                     comp = ev["competitions"][0]
                     side = {c["homeAway"]: c for c in comp["competitors"]}
                     hn, an = side["home"]["team"], side["away"]["team"]
-                    h = match_team([hn.get("displayName"), hn.get("shortDisplayName")], cand)
-                    a = match_team([an.get("displayName"), an.get("shortDisplayName")], cand)
+                    h = match_cup([hn.get("displayName"), hn.get("shortDisplayName")], cand, uefa)
+                    a = match_cup([an.get("displayName"), an.get("shortDisplayName")], cand, uefa)
                     if not h or not a or h == a: continue   # en az bir takım bizim liglerde değil
                     st = comp.get("status", {}).get("type", {})
                     if k >= 0 and st.get("state") == "pre":
