@@ -39,11 +39,7 @@ FIX_ALIAS = {"athletic club": "Ath Bilbao", "stade rennais": "Rennes", "sporting
 COUNTRY = {"T1": "TUR", "E0": "ENG", "E1": "ENG", "E2": "ENG", "E3": "ENG", "SP1": "ESP", "SP2": "ESP", "I1": "ITA", "I2": "ITA",
            "D1": "GER", "D2": "GER", "F1": "FRA", "F2": "FRA", "N1": "NED", "B1": "BEL", "P1": "POR", "G1": "GRE", "SC0": "SCO"}
 # Kupa / Avrupa maçları (ESPN kısa adı: uygulamadaki adı). Bilinmeyen adresler sessizce atlanır.
-CUPS = {"uefa.champions": "Şampiyonlar Ligi", "uefa.europa": "Avrupa Ligi", "uefa.europa.conf": "Konferans Ligi",
-        "eng.league_cup": "İngiltere Lig Kupası", "eng.fa": "FA Cup", "esp.copa_del_rey": "İspanya Kral Kupası",
-        "ita.coppa_italia": "İtalya Kupası", "ger.dfb_pokal": "Almanya Kupası", "fra.coupe_de_france": "Fransa Kupası",
-        "tur.cup": "Türkiye Kupası", "tur.turkish_cup": "Türkiye Kupası", "tur.2.cup": "Türkiye Kupası",
-        "ned.cup": "Hollanda Kupası", "por.taca.portugal": "Portekiz Kupası", "sco.tennents": "İskoçya Kupası"}
+CUPS = {}  # Kupa/Avrupa maçları kullanıcı isteğiyle kaldırıldı (Aralık 2026)
 
 def fetch_elo(today):
     """ClubElo: Avrupa'daki tüm kulüpler aynı ölçekte (farklı liglerin takımlarını karşılaştırmak için)."""

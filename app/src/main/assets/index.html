@@ -182,7 +182,7 @@
         <b>3. Canlı maçta</b> Bilyoner'den sadece skoru, dakikayı, pozisyonları (xG) ve kornerleri okur, tahmini buna göre günceller. Bahis oranlarına hiç bakmaz.<br><br>
         <b>4. Eksiklere bakar.</b> Bilyoner'in kadro sayfasından sakat ve cezalıları okur. Oyuncu ne kadar önemliyse (golcüyse, hep ilk 11 oynuyorsa) tahmine etkisi o kadar büyük olur.<br><br>
         <b>5. Karne tutar.</b> Verdiği tahminlerin kaçının tuttuğunu kaydeder.<br><br>
-        <b>6. Kupa maçları</b> (🏆) farklı liglerin takımlarını yaklaşık güç katsayılarıyla karşılaştırır. Lig maçlarından daha az kesin olduğu için günün kuponuna girmez, karnede ayrı sayılır.<br><br>
+        <b>6. Sadece lig maçları.</b> Kupa ve Avrupa maçları hesaplanmaz; rotasyon ve ligler arası güç farkı tahmini çok belirsizleştiriyor.<br><br>
         <span class="muted">Tahmindir, garanti değildir. Kadro haberleri ve rotasyon maçtan önce kontrol edilmeli.</span>
       </div>
     </div>
@@ -240,7 +240,7 @@ async function loadRemote(manual) {
     if (!R || j.generated !== R.generated) {
       try { localStorage.setItem("ratings", t); } catch (e) {}
       const keep = [$("league").value, $("home").value, $("away").value];
-      setData(j, "uzak"); if (R.leagues[keep[0]] || keep[0] === CUP) { $("league").value = keep[0]; fillTeams(); $("home").value = keep[1]; $("away").value = keep[2]; showForm(); }
+      setData(j, "uzak"); if (R.leagues[keep[0]]) { $("league").value = keep[0]; fillTeams(); $("home").value = keep[1]; $("away").value = keep[2]; showForm(); }
       if (manual) Android.toast("Veri güncellendi ✓ (" + j.generated + ")");
     } else if (manual) Android.toast("Veri zaten güncel ✓");
   } catch (e) { if (manual) Android.toast("Veri okunamadı"); }
@@ -261,8 +261,8 @@ function preP(hc, h, ac, a, adj) {
 }
 function fillLeagues() {
   const cur = $("league").value;
-  $("league").innerHTML = `<option value="${CUP}">🏆 Kupa / Avrupa (farklı ligler)</option>` + Object.keys(R.leagues).map((c) => `<option value="${c}">${R.leagues[c].name}</option>`).join("");
-  $("league").value = R.leagues[cur] || cur === CUP ? cur : "T1";
+  $("league").innerHTML = Object.keys(R.leagues).map((c) => `<option value="${c}">${R.leagues[c].name}</option>`).join("");
+  $("league").value = R.leagues[cur] ? cur : "T1";
   fillTeams();
 }
 function fillTeams() {
@@ -617,6 +617,7 @@ function missingCard(st, imp) {
 }
 
 function renderLive(r) {
+  if (r.state.leagueMismatch) { $("liveOut").innerHTML = `<div class="card muted" style="text-align:center">Bu bir kupa / Avrupa maçı reis (takımlar farklı liglerden). Uygulama sadece lig maçlarını hesaplıyor.</div>`; return; }
   const st = r.state, hc = st.league, ac = st.awayLeague || st.league, L = R.leagues[hc], La = R.leagues[ac];
   let head, info = "", body = "", mcard = "";
   if (r.missing) {
@@ -701,10 +702,6 @@ function dayMatches(off) {
     const t = new Date(f[0]); if (localDay(t) !== key) continue;
     out.push({ code, hc: code, ac: code, time: t, home: f[1], away: f[2] });
   }
-  for (const f of R.cups || []) {
-    const t = new Date(f[0]); if (localDay(t) !== key || !R.leagues[f[2]] || !R.leagues[f[4]]) continue;
-    out.push({ code: CUP, cup: f[1], hc: f[2], home: f[3], ac: f[4], away: f[5], time: t });
-  }
   return out.sort((a, b) => a.time - b.time || a.code.localeCompare(b.code));
 }
 // "Oxford golü" + "Gol atar" -> "Oxford gol atar" gibi tek cümle
@@ -762,7 +759,7 @@ function renderToday() {
     for (const r of lgRows) (groups[r.code] = groups[r.code] || []).push(r);
     for (const c of order) if (groups[c]) html += `<div class="card" style="padding:10px 14px"><div class="lhead">${R.leagues[c].name}</div>${groups[c].sort((x, y) => x.time - y.time).map(item).join("")}</div>`;
   }
-  if (cupRows.length) html += `<details class="card" style="padding:12px 14px"><summary><b>🏆 Kupa maçları · ${cupRows.length}</b><div class="muted" style="font-size:12px;margin-top:2px">Daha az kesin, kupona girmez. Açmak için dokun.</div></summary>
+  if (false) html += `<details><summary><b>${cupRows.length}</b><div class="muted" style="font-size:12px;margin-top:2px">Daha az kesin, kupona girmez. Açmak için dokun.</div></summary>
       ${cupRows.sort((x, y) => x.time - y.time).map(item).join("")}</details>`;
   $("todayOut").innerHTML = html;
 }
@@ -814,7 +811,7 @@ function settleAll() {
 function addDays(d, n) { const t = new Date(d + "T12:00:00"); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); }
 function renderKarne() {
   settleAll();
-  const k = loadK().slice().reverse(), done = k.filter((m) => m.result), wait = k.filter((m) => !m.result);
+  const k = loadK().filter((m) => m.league !== CUP).reverse(), done = k.filter((m) => m.result), wait = k.filter((m) => !m.result);
   const picksOf = (ms) => ms.flatMap((m) => m.picks.filter((p) => p.ok != null));
   const lgDone = done.filter((m) => m.league !== CUP), cupDone = done.filter((m) => m.league === CUP);
   const all = picksOf(lgDone), cupAll = picksOf(cupDone);
@@ -832,7 +829,7 @@ function renderKarne() {
     ${row("Çok büyük ihtimal (%80+)", all.filter((p) => p.p >= 0.8))}${row("Büyük ihtimal (%65-80)", all.filter((p) => p.p >= 0.65 && p.p < 0.8))}${row("Olabilir (%65 altı)", all.filter((p) => p.p < 0.65))}</details>`;
   h += `</div>`;
   const C = stat(cupAll);
-  if (C.n) h += `<div class="card" style="padding:12px 14px"><div class="kv"><span>🏆 Kupa maçları <span class="muted" style="font-size:12px">(ayrı sayılır)</span></span><span class="p">${C.hit}/${C.n} · %${Math.round(100 * C.hit / C.n)}</span></div></div>`;
+  if (false && C.n) h += `<div class="card" style="padding:12px 14px"><div class="kv"><span>🏆 Kupa maçları <span class="muted" style="font-size:12px">(ayrı sayılır)</span></span><span class="p">${C.hit}/${C.n} · %${Math.round(100 * C.hit / C.n)}</span></div></div>`;
   const dd = (m) => m.date.slice(5).split("-").reverse().join(".");
   const mrow = (m) => {
     const ok = m.picks.filter((p) => p.ok).length, n = m.picks.filter((p) => p.ok != null).length;
