@@ -160,6 +160,7 @@
   <!-- ================= BUGÜN ================= -->
   <section class="tab on" id="t-today">
     <div class="seg" id="daySeg" style="margin:10px 0"><button data-d="0" class="on">Bugün</button><button data-d="1">Yarın</button><button data-d="2">2 gün sonra</button></div>
+    <div id="oddsBar"></div>
     <div id="todayOut"><div class="card muted" style="text-align:center">Maçlar yükleniyor…</div></div>
   </section>
 
@@ -775,6 +776,71 @@ function bestForMatch(m) {
   pool.sort((x, y) => y.p - x.p);
   return { ...m, h, a, best: pool[0] || null, main: cp.main };
 }
+// ---------- Bilyoner oranları ve "Kâhin'in kuponu" ----------
+// Oranlar tahmini DEĞİŞTİRMEZ; sadece modelin ihtimaliyle karşılaştırılıp "değer mi" diye bakılır.
+const OKEY = "oddsCache";
+function loadOdds() { try { const o = JSON.parse(localStorage.getItem(OKEY) || "null"); return o && o.day === localDay(new Date()) ? o : null; } catch (e) { return null; } }
+let oddsBusy = false;
+// Bir maç için oranı olan tekli bahisler (Bilyoner'in sayfasında olanlar)
+function oddsCands(sim, h, a) {
+  const S = sim.S, n = sim.n, P = (f) => { let c = 0; for (let i = 0; i < n; i++) if (f(i)) c++; return c / n; };
+  const g = (i) => S.fh[i] + S.fa[i], C = [];
+  const add = (text, mk, pk, f) => C.push({ text, mk, pk, p: P(f) });
+  add(h + " kazanır", "Maç Sonucu", "1", (i) => S.fh[i] > S.fa[i]); add("Beraberlik", "Maç Sonucu", "X", (i) => S.fh[i] === S.fa[i]); add(a + " kazanır", "Maç Sonucu", "2", (i) => S.fa[i] > S.fh[i]);
+  add(h + " kaybetmez", "Çifte Şans", "1X", (i) => S.fh[i] >= S.fa[i]); add(a + " kaybetmez", "Çifte Şans", "X2", (i) => S.fa[i] >= S.fh[i]);
+  add("Karşılıklı gol VAR", "Karşılıklı Gol", "Var", (i) => S.fh[i] > 0 && S.fa[i] > 0); add("Karşılıklı gol YOK", "Karşılıklı Gol", "Yok", (i) => !(S.fh[i] > 0 && S.fa[i] > 0));
+  for (const k of [1, 2, 3]) { add(`Maçta ${k},5 ÜST`, `Gol ${k},5`, "Üst", (i) => g(i) > k); add(`Maçta ${k},5 ALT`, `Gol ${k},5`, "Alt", (i) => g(i) <= k); }
+  for (const k of [0, 1]) { add(`İlk yarı ${k},5 ÜST`, `İY Gol ${k},5`, "Üst", (i) => S.hh[i] + S.ha[i] > k); add(`İlk yarı ${k},5 ALT`, `İY Gol ${k},5`, "Alt", (i) => S.hh[i] + S.ha[i] <= k); }
+  for (const x of ["1", "X", "2"]) add("İlk yarı " + (x === "1" ? h + " önde" : x === "2" ? a + " önde" : "berabere"), "İlk Yarı Sonucu", x, (i) => (S.hh[i] > S.ha[i] ? "1" : S.hh[i] === S.ha[i] ? "X" : "2") === x);
+  for (const k of [0, 1]) { add(`${h} ${k},5 gol ÜST`, `Ev Gol ${k},5`, "Üst", (i) => S.fh[i] > k); add(`${a} ${k},5 gol ÜST`, `Dep Gol ${k},5`, "Üst", (i) => S.fa[i] > k); }
+  return C;
+}
+// Değerli seçim: model ihtimali × oran ≥ 1,03 (oran ihtimale göre yüksek), en az %55 ihtimal, en az 1.20 oran
+function valueLegs(r, odds) {
+  const sim = Engine.simulate(R.leagues[r.code], r.home, r.away, 20000);
+  return oddsCands(sim, r.h, r.a).map((c) => ({ ...c, odd: odds[c.mk] && odds[c.mk][c.pk] })).filter((c) => c.odd > 1)
+    .map((c) => ({ ...c, ev: c.p * c.odd }));
+}
+async function fetchOdds() {
+  if (oddsBusy || !R) return; oddsBusy = true;
+  const ms = dayMatches(0).filter((m) => m.time > new Date()), bar = (t) => ($("oddsBar").innerHTML = `<div class="card muted" style="text-align:center;font-size:14px">${t}</div>`);
+  try {
+    bar("Bilyoner bülteni açılıyor…"); Android.bilyonerLoad("https://www.bilyoner.com/iddaa/futbol");
+    let ready = false;
+    for (let i = 0; i < 25 && !ready; i++) { await sleep(1000); ready = (await bEval("document.querySelectorAll('.event-row-prematch').length")) > 0; }
+    if (!ready) { bar("Bilyoner açılamadı. İnterneti kontrol edip tekrar dene."); return; }
+    await bEval(Bilyoner.COLLECT_CODE);
+    let rows = {};
+    for (let i = 0; i < 90; i++) { await sleep(1000); let j = null; try { j = JSON.parse(await bEval("JSON.stringify(window.__all||null)")); } catch (e) {}
+      if (j) { rows = j.rows; bar(`Bülten taranıyor… ${Object.keys(rows).length} maç`); if (j.state === "bitti") break; } }
+    const out = { day: localDay(new Date()), at: Date.now(), m: {} };
+    const list = Object.entries(rows).map(([href, t]) => { const p = t.split(" - "); return { href, h: Bilyoner.norm(p[0]), a: Bilyoner.norm(p.slice(1).join(" - ")) }; });
+    let k = 0;
+    for (const m of ms) {
+      k++; const row = list.find((x) => Bilyoner.hit(x.h, Bilyoner.keysFor(m.home)) && Bilyoner.hit(x.a, Bilyoner.keysFor(m.away)));
+      if (!row) continue;
+      bar(`Oranlar okunuyor ${k}/${ms.length}: ${TEAM(m.home)} – ${TEAM(m.away)}`);
+      Android.bilyonerLoad(Bilyoner.oddsUrl(row.href));
+      for (let i = 0; i < 12; i++) { await sleep(1000); const txt = await call("bilyonerRead"); if (!txt) continue;
+        const pr = Bilyoner.parse(txt, R); if (pr.odds["Maç Sonucu"] && Object.keys(pr.odds).length >= 3) { out.m[m.code + "|" + m.home + "|" + m.away] = pr.odds; break; } }
+    }
+    try { localStorage.setItem(OKEY, JSON.stringify(out)); } catch (e) {}
+    $("oddsBar").innerHTML = ""; Android.toast(Object.keys(out.m).length + " maçın oranı alındı"); renderToday();
+  } finally { oddsBusy = false; if ($("oddsBar").innerHTML.includes("okunuyor") || $("oddsBar").innerHTML.includes("taranıyor")) $("oddsBar").innerHTML = ""; }
+}
+// Kâhin'in kuponu: oranı değer olan seçimlerden, tutma ihtimali en yüksekler; toplam oran ~2+ olana kadar
+function kahinCoupon(rows, oc, now) {
+  const legs = [];
+  for (const r of rows) {
+    const o = oc.m[r.code + "|" + r.home + "|" + r.away]; if (!o || r.time <= now) continue;
+    const v = valueLegs(r, o).filter((c) => c.p >= 0.55 && c.odd >= 1.2 && c.ev >= 1.03).sort((x, y) => y.p - x.p);
+    if (v.length) legs.push({ r, ...v[0] });
+  }
+  legs.sort((x, y) => y.p - x.p);
+  const pick = []; let od = 1, pc = 1;
+  for (const l of legs) { if (pick.length >= 4 || (pick.length >= 2 && od >= 2)) break; pick.push(l); od *= l.odd; pc *= l.p; }
+  return { pick, od, pc, n: Object.keys(oc.m).length };
+}
 function renderToday() {
   if (!R) return;
   const ms = dayMatches(dayOff), now = new Date();
@@ -787,13 +853,29 @@ function renderToday() {
   for (const r of open) { if (kupon.length >= 4) break; if (pc * r.best.p < 0.45 && kupon.length >= 2) break; kupon.push(r); pc *= r.best.p; }
   const oddMin = kupon.reduce((o, r) => o * minOdd(r.best.p), 1);
   let html = "";
+  if (!dayOff) {
+    const oc = loadOdds();
+    const t = oc ? new Date(oc.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : null;
+    html += `<button class="btn" style="width:100%;margin-bottom:12px" onclick="fetchOdds()">💰 Bilyoner oranlarını ${oc ? "güncelle" : "çek"}${t ? ` <span style="font-weight:600;font-size:12px">(son: ${t})</span>` : ""}</button>`;
+    if (oc) {
+      const K = kahinCoupon(rows, oc, now);
+      if (K.pick.length) {
+        const ev = K.pc * K.od;
+        html += `<div class="card hero"><div class="ht">👁️ KÂHİN'İN KUPONU · BUGÜN</div>
+          ${K.pick.map((l) => `<div class="kv"><span><b>${l.r.h} – ${l.r.a}</b><br><span style="font-size:14px">${l.text}</span></span><span style="flex:0 0 auto;text-align:right"><span class="odd">${l.odd.toFixed(2)}</span><br>${pct(l.p)}</span></div>`).join("")}
+          <div style="margin-top:10px;font-size:15px">Toplam oran <span class="odd">${K.od.toFixed(2)}</span> · tutma ihtimali <b>%${Math.round(K.pc * 100)}</b></div>
+          <div class="muted" style="font-size:12.5px;margin-top:6px">Her seçimde Bilyoner'in oranı, modelin ihtimaline göre yüksek. ${ev >= 1 ? "Uzun vadede kârlı tarafta." : ""} Oranlar değişir, oynamadan önce kontrol et.</div></div>`;
+        saveKupon(K.pick.map((l) => ({ code: l.r.code, home: l.r.home, away: l.r.away, h: l.r.h, a: l.r.a, best: { text: l.text, p: l.p, mk: l.mk, pk: l.pk } })));
+      } else html += `<div class="card muted">${K.n} maçın oranına baktım reis. Bugün oranı ihtimaline göre değer olan sağlam bir seçim yok. Zorlama kupon yapmıyorum.</div>`;
+    }
+  }
   if (kupon.length >= 2) {
     html += `<div class="card hero">
-      <div class="ht">⭐ REİS, ${dayOff ? "O GÜNÜN" : "BUGÜNÜN"} KUPONU</div>
+      <div class="ht">⭐ EN YÜKSEK İHTİMALLER ${dayOff ? "· O GÜN" : ""}</div>
       ${kupon.map((r) => `<div class="kv"><span><b>${r.h} – ${r.a}</b><br><span style="font-size:14px">${r.best.short}</span></span><span style="flex:0 0 auto;text-align:right"><span class="muted">${hm(r.time)}</span><br>${pct(r.best.p)}</span></div>`).join("")}
       <div style="margin-top:10px;font-size:15px">Kupon <b>%${Math.round(pc * 100)}</b> ihtimalle tutar · ${word(Math.round(pc * 100))}.</div>
       <div style="font-size:14px;margin-top:6px">Bilyoner'de toplam oran <span class="odd">${oddMin.toFixed(2)}+</span> ise oyna.</div></div>`;
-    saveKupon(kupon);
+    if (dayOff || !loadOdds()) saveKupon(kupon);
   } else html += `<div class="card muted">Kupon için yeterince sağlam lig maçı yok reis. Aşağıdan maçlara tek tek bakabilirsin.</div>`;
   const q = (x) => JSON.stringify(x).replace(/"/g, "&quot;");
   const item = (r) => `<div class="lrow" onclick="openMatch('${r.code}', ${q(r.cup ? r.hc + "|" + r.home : r.home)}, ${q(r.cup ? r.ac + "|" + r.away : r.away)})">

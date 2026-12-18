@@ -177,6 +177,26 @@
   // Maç linkini kadro sayfasına çevir (kadro sayfasında üstte canlı skor da var)
   const kadroUrl = (u) => String(u).replace(/\/(oranlar|detay|kadro|karsilastirma|istatistik)(\/[^?#]*)?([?#].*)?$/, "/kadro").replace(/(\/mac-karti\/futbol\/\d+)\/?$/, "$1/kadro");
 
-  const api = { MISSING_CODE, kadroUrl, parse, matchTeam, teamIndex, norm, keysFor, finderCode };
+  // Bülteni baştan sona kaydırıp tüm maç satırlarını (başlık + link) toplar → window.__all
+  const COLLECT_CODE = `(function(){
+    window.__all={state:'tarıyor',rows:{}};
+    var sel='a.event-row-prematch__cells__teams, a[href*="/mac-karti/futbol/"]';
+    function look(){var els=document.querySelectorAll(sel);
+      for(var i=0;i<els.length;i++){var e=els[i];var t=(e.getAttribute('title')||e.textContent||'').replace(/\\s+/g,' ').trim();var h=e.getAttribute('href');
+        if(h&&t.indexOf(' - ')>0)window.__all.rows[h]=t;}}
+    var sc=document.querySelector('.events-container__content');
+    while(sc&&!(sc.scrollHeight>sc.clientHeight+50&&/(auto|scroll)/.test(getComputedStyle(sc).overflowY)))sc=sc.parentElement;
+    var tg=sc||document.scrollingElement,last=-1,steps=0;tg.scrollTop=0;
+    (function step(){look();
+      if(steps>500||(tg.scrollTop===last&&steps>3)){window.__all.state='bitti';return;}
+      last=tg.scrollTop;tg.scrollTop+=tg.clientHeight*0.85;steps++;setTimeout(step,90);})();
+    return 'başladı';})()`;
+  // Bülten satır adı bir takımın anahtarlarına uyuyor mu (finderCode ile aynı kural)
+  function hit(n, keys) {
+    if (/(^| )(u\d\d|b|c|ii|iii|kadin|women|res|reserves)( |$)/.test(n)) return false;
+    return keys.some((k) => n === k || (n.length >= 4 && (k.indexOf(n) === 0 || n.indexOf(k) === 0)));
+  }
+  const oddsUrl = (h) => (/^http/.test(h) ? h : "https://www.bilyoner.com" + h).replace(/\/(oranlar|detay|kadro|karsilastirma|istatistik)(\/[^?#]*)?([?#].*)?$/, "").replace(/\/$/, "") + "/oranlar/1";
+  const api = { MISSING_CODE, COLLECT_CODE, hit, oddsUrl, kadroUrl, parse, matchTeam, teamIndex, norm, keysFor, finderCode };
   if (typeof module !== "undefined") module.exports = api; else root.Bilyoner = api;
 })(this);
