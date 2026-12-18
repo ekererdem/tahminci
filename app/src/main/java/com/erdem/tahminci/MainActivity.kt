@@ -51,7 +51,7 @@ class MainActivity : Activity() {
             addView(TextView(context).apply { text = "Bilyoner sayfası"; setTextColor(Color.WHITE); textSize = 15f },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(TextView(context).apply {
-                text = "← Tahminci'ye dön"; setTextColor(Color.parseColor("#F5B83D")); textSize = 15f
+                text = "← Kâhin'e dön"; setTextColor(Color.parseColor("#F5B83D")); textSize = 15f
                 setPadding(16, 8, 0, 8); setOnClickListener { showBilyoner(false) }
             })
         }

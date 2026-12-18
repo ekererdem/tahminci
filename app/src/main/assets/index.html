@@ -3,11 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Tahminci</title>
+<title>Kâhin</title>
 <style>
+  @font-face{font-family:Sora;font-weight:600;font-display:swap;src:url(fonts/sora-latin-ext-600-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+  @font-face{font-family:Sora;font-weight:600;font-display:swap;src:url(fonts/sora-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+  @font-face{font-family:Sora;font-weight:700;font-display:swap;src:url(fonts/sora-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+  @font-face{font-family:Sora;font-weight:700;font-display:swap;src:url(fonts/sora-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+  @font-face{font-family:Sora;font-weight:800;font-display:swap;src:url(fonts/sora-latin-ext-800-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+  @font-face{font-family:Sora;font-weight:800;font-display:swap;src:url(fonts/sora-latin-800-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
   :root{
-    --bg:#0B1118; --card:#131C26; --card2:#18232F; --line:#22303E; --tx:#E8EEF4; --mut:#8A9AAB;
-    --acc:#F5B83D; --acc2:#FFD27A; --g:#3DDC84; --r:#FF6B6B; --b:#5AA9FF;
+    --bg:#070B14; --card:#0F1626; --card2:#151E31; --line:#1F2A40; --tx:#EEF2F8; --mut:#8793A8;
+    --acc:#F2B84B; --acc2:#FFD98A; --g:#34D399; --r:#FB7185; --b:#60A5FA;
+    --gold:linear-gradient(135deg,#FFE3A3 0%,#F2B84B 55%,#C98A1E 100%);
+    --hd:Sora,system-ui,sans-serif;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -97,11 +105,48 @@
   details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-marker{display:none}
   details>summary::before{content:"▸ ";color:var(--mut)}details[open]>summary::before{content:"▾ "}
   .fG{background:#1f5a37;color:#9ff0c0}.fB{background:#4a4a2a;color:#eee3a0}.fM{background:#5a1f1f;color:#ffb0b0}
+
+  /* ===== Kâhin tasarımı ===== */
+  body{background:radial-gradient(1200px 500px at 50% -200px,#16213B 0%,var(--bg) 60%) fixed,var(--bg)}
+  header{background:linear-gradient(180deg,#070B14 75%,#070B1400);padding:16px 16px 12px}
+  header .logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#16203A,#070B14);box-shadow:0 0 0 1px #2a3550,0 6px 18px #F2B84B22;padding:0;overflow:hidden}
+  header .logo svg{width:100%;height:100%;display:block}
+  header h1{font-family:var(--hd);font-size:22px;font-weight:800;letter-spacing:.3px;background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1}
+  header .tagline{font-size:10.5px;color:var(--mut);letter-spacing:.3px;margin-top:3px}
+  header .sub{font-size:10.5px}
+  #hdrUpd{border-radius:20px;padding:8px 12px;font-size:12.5px;background:var(--card2)}
+  .card{background:linear-gradient(180deg,#111a2c,#0d1422);border:1px solid var(--line);border-radius:20px;box-shadow:0 8px 24px #00000040}
+  .card h3,.sec{font-family:var(--hd);letter-spacing:.8px;font-weight:700}
+  .sec{font-size:11.5px;margin:18px 4px 6px}
+  .btn{background:var(--gold);color:#1a1200;font-family:var(--hd);font-weight:800;border-radius:14px;box-shadow:0 6px 20px #F2B84B33}
+  .ghost{border-radius:14px}
+  .seg{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px}
+  .seg button{border-radius:12px;font-weight:700}
+  .seg button.on{background:var(--gold);box-shadow:0 4px 14px #F2B84B33}
+  .big3 b,.score .s,.pick .pc{font-family:var(--hd)}
+  .big3 div{background:#0A101C;border:1px solid var(--line);border-radius:14px}
+  .big3 b{background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero{position:relative;border:1px solid #6b5220!important;background:radial-gradient(400px 160px at 85% -40px,#F2B84B2e,transparent 70%),linear-gradient(180deg,#1b1a1f,#0f1422)!important;box-shadow:0 10px 30px #F2B84B14,inset 0 1px 0 #ffffff0d!important}
+  .hero .ht{font-family:var(--hd);font-size:12px;font-weight:800;letter-spacing:1.2px;background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero .big{font-family:var(--hd);font-size:20px;font-weight:800;line-height:1.3;margin:8px 0 6px}
+  .odd{display:inline-block;background:#F2B84B1f;border:1px solid #F2B84B55;color:var(--acc2);border-radius:10px;padding:2px 8px;font-weight:800;font-family:var(--hd)}
+  .lhead{font-family:var(--hd);color:var(--acc2);font-size:11.5px;letter-spacing:1px;display:flex;align-items:center;gap:8px}
+  .lhead::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--acc)}
+  .pct{display:inline-block;min-width:42px;text-align:center;font-family:var(--hd);font-weight:700;font-size:12px;border-radius:8px;padding:1px 6px;margin-left:6px}
+  .p-hi{background:#34D3991f;color:#7EEBC0}.p-md{background:#F2B84B1f;color:var(--acc2)}.p-lo{background:#FB71851f;color:#FDA4B4}
+  .vrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .vrow:last-child{border-bottom:0}.vrow .k{color:var(--mut);font-size:13px}.vrow .v{font-weight:800;font-size:15.5px;text-align:right}
+  nav{background:#0A0F1BF2;border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  nav button{border-radius:14px;padding:6px 2px;font-weight:600}
+  nav button.on{color:var(--acc);background:#F2B84B14}
+  .muted{color:var(--mut)}
+  select,input[type=text],input[type=url]{background:#0A101C;border-radius:14px}
 </style>
 </head>
 <body>
 <header>
-  <div class="logo">T</div><h1>Tahminci</h1>
+  <div class="logo"><svg viewBox="0 0 108 108"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE3A3"/><stop offset=".55" stop-color="#F2B84B"/><stop offset="1" stop-color="#C98A1E"/></linearGradient></defs><path d="M14,54 C26,34 40,27 54,27 C68,27 82,34 94,54 C82,74 68,81 54,81 C40,81 26,74 14,54 Z" fill="url(#lg)"/><path d="M22,54 C32,40 43,34.5 54,34.5 C65,34.5 76,40 86,54 C76,68 65,73.5 54,73.5 C43,73.5 32,68 22,54 Z" fill="#0B1220"/><circle cx="54" cy="54" r="15.5" fill="#F7F4EC"/><path d="M54,47.6 L60,52 L57.8,59.2 L50.2,59.2 L48,52 Z" fill="#0B1220"/><path d="M54,47.6 V38.8 M60,52 L68.3,49.4 M57.8,59.2 L62.9,66.2 M50.2,59.2 L45.1,66.2 M48,52 L39.7,49.4" stroke="#0B1220" stroke-width="2" stroke-linecap="round"/></svg></div>
+  <div><h1>Kâhin</h1><div class="tagline">maçı önceden görür</div></div>
   <div class="sub" id="dataInfo">veri yükleniyor…</div>
   <button class="ghost small" style="flex:0 0 auto" onclick="updateNow()" id="hdrUpd">⟳ Güncelle</button>
 </header>
@@ -221,7 +266,7 @@ const call = (fn, ...a) => new Promise((res) => { const id = ++cbn; CBS[id] = re
 function setData(j, src) {
   R = j;
   const names = Object.keys(R.leagues).map((c) => R.leagues[c].name).join(" · ");
-  $("dataInfo").innerHTML = "veri: " + R.generated.slice(0, 10);
+  $("dataInfo").innerHTML = "veri<br>" + R.generated.slice(8, 10) + "." + R.generated.slice(5, 7);
   $("sGen").textContent = R.generated; $("sLg").textContent = names; $("sLgN").textContent = Object.keys(R.leagues).length + " lig";
   fillLeagues();
   try { settleAll(); } catch (e) {}
@@ -437,13 +482,13 @@ function couponCard(c, label) {
 }
 function couponHtml(cp) {
   const m = cp.main;
-  const mainHtml = m ? `<div class="card" style="border:2px solid var(--acc);background:linear-gradient(180deg,#2a2210,#131C26)">
-      <div style="font-size:13px;font-weight:800;color:var(--acc);letter-spacing:.5px">⭐ REİS, BUNU OYNA</div>
-      <div style="font-size:19px;font-weight:800;margin:8px 0 6px;line-height:1.3">${m.text}</div>
-      <div style="font-size:14px">%${Math.round(m.p * 100)} ihtimalle tutar · ${word(Math.round(m.p * 100))}.</div>
-      <div style="font-size:15px;margin-top:6px">Bilyoner'de oranı <b style="color:var(--acc2)">${minOdd(m.p).toFixed(2)} ve üstüyse</b> oyna.</div></div>` : "";
-  const vHtml = `<div class="card"><div style="font-size:13px;font-weight:800;color:var(--mut);letter-spacing:.5px">📋 MAÇIN TAHMİNİ</div>
-      ${cp.verdict.length ? cp.verdict.map((v) => `<div class="kv"><span style="color:var(--mut)">${v.k}</span><span style="text-align:right"><b style="font-size:16px">${v.v}</b> <span class="muted" style="font-size:12px">%${Math.round(v.p * 100)}</span></span></div>`).join("")
+  const mainHtml = m ? `<div class="card hero">
+      <div class="ht">⭐ REİS, BUNU OYNA</div>
+      <div class="big">${m.text}</div>
+      <div style="font-size:14px">${pct(m.p)} ihtimalle tutar · ${word(Math.round(m.p * 100))}.</div>
+      <div style="font-size:14.5px;margin-top:8px">Bilyoner'de oranı <span class="odd">${minOdd(m.p).toFixed(2)}+</span> ise oyna.</div></div>` : "";
+  const vHtml = `<div class="card"><h3>📋 Maçın tahmini</h3>
+      ${cp.verdict.length ? cp.verdict.map((v) => `<div class="vrow"><span class="k">${v.k}</span><span class="v">${v.v}${pct(v.p)}</span></div>`).join("")
         : '<div class="muted">Bu maç çok dengeli reis, net bir şey söyleyemiyorum.</div>'}
     </div>`;
   return `${mainHtml}${vHtml}
@@ -452,6 +497,8 @@ function couponHtml(cp) {
 }
 
 // Yüzdeyi kelimeye çevir
+// Yüzde rozeti (renkli)
+function pct(p) { const v = Math.round(p * 100); return `<span class="pct ${v >= 75 ? "p-hi" : v >= 60 ? "p-md" : "p-lo"}">%${v}</span>`; }
 function word(p) { return p >= 80 ? "çok büyük ihtimal" : p >= 65 ? "büyük ihtimal" : p >= 50 ? "olabilir" : p >= 40 ? "yarı yarıya" : p >= 30 ? "riskli" : "çok riskli"; }
 const pr = (p) => Math.round(p);
 const line = (t, p) => `<div class="kv"><span>${t}</span><div class="pbar"><i style="width:${Math.min(p, 100)}%"></i></div><span class="p">%${pr(p)}</span></div>`;
@@ -741,18 +788,18 @@ function renderToday() {
   const oddMin = kupon.reduce((o, r) => o * minOdd(r.best.p), 1);
   let html = "";
   if (kupon.length >= 2) {
-    html += `<div class="card" style="border:2px solid var(--acc);background:linear-gradient(180deg,#2a2210,#131C26)">
-      <div style="font-size:13px;font-weight:800;color:var(--acc);letter-spacing:.5px">⭐ REİS, ${dayOff ? "O GÜNÜN" : "BUGÜNÜN"} KUPONU</div>
-      ${kupon.map((r) => `<div class="kv"><span><b>${r.h} – ${r.a}</b><br><span style="font-size:14px">${r.best.short}</span></span><span class="muted" style="flex:0 0 auto;text-align:right">${hm(r.time)}<br>%${Math.round(r.best.p * 100)}</span></div>`).join("")}
+    html += `<div class="card hero">
+      <div class="ht">⭐ REİS, ${dayOff ? "O GÜNÜN" : "BUGÜNÜN"} KUPONU</div>
+      ${kupon.map((r) => `<div class="kv"><span><b>${r.h} – ${r.a}</b><br><span style="font-size:14px">${r.best.short}</span></span><span style="flex:0 0 auto;text-align:right"><span class="muted">${hm(r.time)}</span><br>${pct(r.best.p)}</span></div>`).join("")}
       <div style="margin-top:10px;font-size:15px">Kupon <b>%${Math.round(pc * 100)}</b> ihtimalle tutar · ${word(Math.round(pc * 100))}.</div>
-      <div style="font-size:14px;margin-top:4px">Bilyoner'de toplam oran <b style="color:var(--acc2)">${oddMin.toFixed(2)} ve üstüyse</b> oyna.</div></div>`;
+      <div style="font-size:14px;margin-top:6px">Bilyoner'de toplam oran <span class="odd">${oddMin.toFixed(2)}+</span> ise oyna.</div></div>`;
     saveKupon(kupon);
   } else html += `<div class="card muted">Kupon için yeterince sağlam lig maçı yok reis. Aşağıdan maçlara tek tek bakabilirsin.</div>`;
   const q = (x) => JSON.stringify(x).replace(/"/g, "&quot;");
   const item = (r) => `<div class="lrow" onclick="openMatch('${r.code}', ${q(r.cup ? r.hc + "|" + r.home : r.home)}, ${q(r.cup ? r.ac + "|" + r.away : r.away)})">
       <div class="top"><b>${r.h} – ${r.a}</b><span class="muted" style="flex:0 0 auto">${r.time <= now ? "başladı" : hm(r.time)}</span></div>
       ${r.cup ? `<div class="muted" style="font-size:12px">${r.cup}</div>` : ""}
-      ${r.best ? `<div class="tp">🎯 ${r.best.text} <span class="muted">%${Math.round(r.best.p * 100)}</span></div>` : '<div class="tp muted">Net tahmin yok</div>'}</div>`;
+      ${r.best ? `<div class="tp">🎯 ${r.best.text}${pct(r.best.p)}</div>` : '<div class="tp muted">Net tahmin yok</div>'}</div>`;
   if (lgRows.length) {
     html += `<div class="sec">Lig maçları · ${lgRows.length}</div>`;
     const order = Object.keys(R.leagues), groups = {};

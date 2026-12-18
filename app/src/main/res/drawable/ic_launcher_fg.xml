@@ -1,13 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Top + yükselen olasılık çubukları -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- çubuklar -->
-    <path android:fillColor="#F5B83D" android:pathData="M30,70h8v10h-8z" />
-    <path android:fillColor="#F5B83D" android:pathData="M42,62h8v18h-8z" />
-    <path android:fillColor="#F5B83D" android:pathData="M54,52h8v28h-8z" />
-    <!-- top -->
-    <path android:fillColor="#FFFFFF" android:pathData="M70,30a14,14 0,1 1,-0.01 0z" />
-    <path android:fillColor="#0B1118" android:pathData="M70,38l5.5,4 -2.1,6.5h-6.8l-2.1,-6.5z" />
-    <path android:strokeColor="#0B1118" android:strokeWidth="1.6" android:pathData="M70,38v-7.5M75.5,42l6.5,-2.5M73.4,48.5l4,5.5M66.6,48.5l-4,5.5M64.5,42l-6.5,-2.5" />
+    <path android:pathData="M22,54 C32,38 43,32 54,32 C65,32 76,38 86,54 C76,70 65,76 54,76 C43,76 32,70 22,54 Z M28,54 C36,66 45,70.5 54,70.5 C63,70.5 72,66 80,54 C72,42 63,37.5 54,37.5 C45,37.5 36,42 28,54 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="22" android:startY="32" android:endX="86" android:endY="76"><item android:offset="0" android:color="#FFFFE3A3"/><item android:offset="0.55" android:color="#FFF2B84B"/><item android:offset="1" android:color="#FFC98A1E"/></gradient></aapt:attr></path>
+    <path android:fillColor="#FFF7F4EC" android:pathData="M54,41 a13,13 0 1,0 0.01,0 Z"/>
+    <path android:fillColor="#FF0B1220" android:pathData="M54,48.6 L59.1,52.3 L57.2,58.4 L50.8,58.4 L48.9,52.3 Z"/>
+    <path android:strokeColor="#FF0B1220" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M54,48.6 L54,41.3 M59.1,52.3 L66,50 M57.2,58.4 L61.5,64.3 M50.8,58.4 L46.5,64.3 M48.9,52.3 L42,50"/>
+    <path android:pathData="M77,27 L78.6,31.4 L83,33 L78.6,34.6 L77,39 L75.4,34.6 L71,33 L75.4,31.4 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="22" android:startY="32" android:endX="86" android:endY="76"><item android:offset="0" android:color="#FFFFE3A3"/><item android:offset="0.55" android:color="#FFF2B84B"/><item android:offset="1" android:color="#FFC98A1E"/></gradient></aapt:attr></path>
 </vector>
