@@ -246,6 +246,7 @@
     if (mk === "Maç Sonucu") return res(r.fh, r.fa) === pick;
     if (mk === "MS ve KG") { const [a, b] = pick.split("|"); return res(r.fh, r.fa) === a && (r.fh > 0 && r.fa > 0) === (b === "Var"); }
     if ((m = mk.match(/^MS ve Gol (\d+),5$/))) { const [a, b] = pick.split("|"); return res(r.fh, r.fa) === a && (b === "Üst" ? t > +m[1] + 0.5 : t < +m[1] + 0.5); }
+    if (mk === "KG ve Gol 2,5") return r.fh > 0 && r.fa > 0 && t > 2.5;
     if (mk === "2Y Gol 0,5") return r.hh == null ? null : t - r.hh - r.ha > 0;
     if (mk === "2Y Fazla") return r.hh == null ? null : t - r.hh - r.ha > r.hh + r.ha;
     if (mk === "MS ve Takım 2+") return res(r.fh, r.fa) === pick && (pick === "1" ? r.fh >= 2 : r.fa >= 2);

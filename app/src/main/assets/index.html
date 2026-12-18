@@ -498,6 +498,8 @@ function couponHtml(cp) {
 
 // Yüzdeyi kelimeye çevir
 // Yüzde rozeti (renkli)
+// Bilyoner'in bu ihtimale vereceği yaklaşık oran (kesinti ~%8). Gerçek oranlara bakılmaz.
+function estOdd(p) { return Math.max(1.01, Math.round((0.92 / p) * 100) / 100); }
 function pct(p) { const v = Math.round(p * 100); return `<span class="pct ${v >= 75 ? "p-hi" : v >= 60 ? "p-md" : "p-lo"}">%${v}</span>`; }
 function word(p) { return p >= 80 ? "çok büyük ihtimal" : p >= 65 ? "büyük ihtimal" : p >= 50 ? "olabilir" : p >= 40 ? "yarı yarıya" : p >= 30 ? "riskli" : "çok riskli"; }
 const pr = (p) => Math.round(p);
@@ -769,9 +771,24 @@ function human(k, v) {
 function bestForMatch(m) {
   const h = TEAM(m.home), a = TEAM(m.away);
   const sim = Engine.simulateP(preP(m.hc, m.home, m.ac, m.away), 12000), cp = couponPicks(sim, h, a);
-  const all = cp.verdict.map((v) => { const t = human(v.k, v.v); return { text: t, short: t, k: v.k, p: v.p, mk: v.mk, pk: v.pk }; });
-  if (cp.main) all.push({ text: "⭐ " + cp.main.text, short: cp.main.text, k: "⭐", p: cp.main.p, mk: cp.main.mk, pk: cp.main.pk });
-  const pool = all.filter((x) => x.p >= 0.66 && x.p <= 0.88 && x.k !== "Sarı kart");
+  // Bugün listesi için ana bahis türleri: oranı olan (%52-70 → yaklaşık 1.30-1.75) tahminler. Korner/takım golü gibi
+  // zaten belli olan ya da oranı olmayan şeyler buraya girmez.
+  const S = sim.S, n = sim.n, P = (f) => { let c = 0; for (let i = 0; i < n; i++) if (f(i)) c++; return c / n; };
+  const g = (i) => S.fh[i] + S.fa[i], hw = (i) => S.fh[i] > S.fa[i], aw = (i) => S.fa[i] > S.fh[i], kg = (i) => S.fh[i] > 0 && S.fa[i] > 0;
+  const C = [
+    [h + " kazanır", hw, "Maç Sonucu", "1"], [a + " kazanır", aw, "Maç Sonucu", "2"],
+    [h + " kazanır ve 1,5 ÜST", (i) => hw(i) && g(i) >= 2, "MS ve Gol 1,5", "1|Üst"], [a + " kazanır ve 1,5 ÜST", (i) => aw(i) && g(i) >= 2, "MS ve Gol 1,5", "2|Üst"],
+    [h + " kazanır ve KG VAR", (i) => hw(i) && kg(i), "MS ve KG", "1|Var"], [a + " kazanır ve KG VAR", (i) => aw(i) && kg(i), "MS ve KG", "2|Var"],
+    ["Maçta 2,5 ÜST (en az 3 gol)", (i) => g(i) >= 3, "Gol 2,5", "Üst"], ["Maçta 2,5 ALT (en fazla 2 gol)", (i) => g(i) <= 2, "Gol 2,5", "Alt"],
+    ["Maçta 3,5 ÜST (en az 4 gol)", (i) => g(i) >= 4, "Gol 3,5", "Üst"],
+    ["Karşılıklı gol VAR", kg, "Karşılıklı Gol", "Var"], ["Karşılıklı gol YOK", (i) => !kg(i), "Karşılıklı Gol", "Yok"],
+    ["İlk yarı " + h + " önde", (i) => S.hh[i] > S.ha[i], "İlk Yarı Sonucu", "1"], ["İlk yarı " + a + " önde", (i) => S.ha[i] > S.hh[i], "İlk Yarı Sonucu", "2"],
+    ["İlk yarı berabere", (i) => S.hh[i] === S.ha[i], "İlk Yarı Sonucu", "X"],
+    ["İlk yarı 1,5 ÜST (en az 2 gol)", (i) => S.hh[i] + S.ha[i] >= 2, "İY Gol 1,5", "Üst"],
+    ["KG VAR ve 2,5 ÜST", (i) => kg(i) && g(i) >= 3, "KG ve Gol 2,5", "Var|Üst"],
+  ];
+  const pool = C.map(([t, f, mk, pk]) => { const p = P(f); return { text: t, short: t, k: t, p, mk, pk, odd: estOdd(p) }; })
+    .filter((x) => x.p >= 0.52 && x.p <= 0.7);
   pool.sort((x, y) => y.p - x.p);
   return { ...m, h, a, best: pool[0] || null, main: cp.main };
 }
@@ -782,24 +799,25 @@ function renderToday() {
   if (!ms.length) { $("todayOut").innerHTML = `<div class="card muted" style="text-align:center">${dayOff ? "O gün" : "Bugün"} takip ettiğimiz liglerde maç yok reis.<br><span style="font-size:12px">Program her gün 07:17 ve 19:17'de yenilenir.</span></div>`; return; }
   const rows = ms.map(bestForMatch), lgRows = rows.filter((r) => !r.cup), cupRows = rows.filter((r) => r.cup);
   // Kupon: sadece lig maçları; başlamamış maçlardan en sağlam tahminler, toplam ihtimal %45'in altına düşmeden en fazla 4 maç
+  // Kupon: toplam oran ~2,5+ olana kadar en sağlam maçları ekle (en fazla 4 maç)
   const open = lgRows.filter((r) => r.best && r.time > now).sort((x, y) => y.best.p - x.best.p);
-  const kupon = []; let pc = 1;
-  for (const r of open) { if (kupon.length >= 4) break; if (pc * r.best.p < 0.45 && kupon.length >= 2) break; kupon.push(r); pc *= r.best.p; }
+  const kupon = []; let pc = 1, od = 1;
+  for (const r of open) { if (kupon.length >= 4 || (kupon.length >= 2 && od >= 2.5)) break; kupon.push(r); pc *= r.best.p; od *= r.best.odd; }
   const oddMin = kupon.reduce((o, r) => o * minOdd(r.best.p), 1);
   let html = "";
   if (kupon.length >= 2) {
     html += `<div class="card hero">
       <div class="ht">⭐ REİS, ${dayOff ? "O GÜNÜN" : "BUGÜNÜN"} KUPONU</div>
-      ${kupon.map((r) => `<div class="kv"><span><b>${r.h} – ${r.a}</b><br><span style="font-size:14px">${r.best.short}</span></span><span style="flex:0 0 auto;text-align:right"><span class="muted">${hm(r.time)}</span><br>${pct(r.best.p)}</span></div>`).join("")}
-      <div style="margin-top:10px;font-size:15px">Kupon <b>%${Math.round(pc * 100)}</b> ihtimalle tutar · ${word(Math.round(pc * 100))}.</div>
-      <div style="font-size:14px;margin-top:6px">Bilyoner'de toplam oran <span class="odd">${oddMin.toFixed(2)}+</span> ise oyna.</div></div>`;
+      ${kupon.map((r) => `<div class="kv"><span><b>${r.h} – ${r.a}</b><br><span style="font-size:14px">${r.best.short}</span></span><span style="flex:0 0 auto;text-align:right"><span class="muted">${hm(r.time)}</span><br>${pct(r.best.p)}<br><span class="muted" style="font-size:12px">≈${r.best.odd.toFixed(2)}</span></span></div>`).join("")}
+      <div style="margin-top:10px;font-size:15px">Kupon <b>%${Math.round(pc * 100)}</b> ihtimalle tutar.</div>
+      <div style="font-size:14px;margin-top:6px">Bilyoner'de toplam oran yaklaşık <span class="odd">${od.toFixed(2)}</span> çıkmalı. Belirgin şekilde düşükse oynama.</div></div>`;
     saveKupon(kupon);
   } else html += `<div class="card muted">Kupon için yeterince sağlam lig maçı yok reis. Aşağıdan maçlara tek tek bakabilirsin.</div>`;
   const q = (x) => JSON.stringify(x).replace(/"/g, "&quot;");
   const item = (r) => `<div class="lrow" onclick="openMatch('${r.code}', ${q(r.cup ? r.hc + "|" + r.home : r.home)}, ${q(r.cup ? r.ac + "|" + r.away : r.away)})">
       <div class="top"><b>${r.h} – ${r.a}</b><span class="muted" style="flex:0 0 auto">${r.time <= now ? "başladı" : hm(r.time)}</span></div>
       ${r.cup ? `<div class="muted" style="font-size:12px">${r.cup}</div>` : ""}
-      ${r.best ? `<div class="tp">🎯 ${r.best.text}${pct(r.best.p)}</div>` : '<div class="tp muted">Net tahmin yok</div>'}</div>`;
+      ${r.best ? `<div class="tp">🎯 ${r.best.text}${pct(r.best.p)} <span class="muted" style="font-size:12px">≈${r.best.odd.toFixed(2)}</span></div>` : '<div class="tp muted">Oranı değecek net tahmin yok</div>'}</div>`;
   if (lgRows.length) {
     html += `<div class="sec">Lig maçları · ${lgRows.length}</div>`;
     const order = Object.keys(R.leagues), groups = {};
