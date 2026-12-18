@@ -3,7 +3,12 @@
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:pathData="M22,54 C32,38 43,32 54,32 C65,32 76,38 86,54 C76,70 65,76 54,76 C43,76 32,70 22,54 Z M28,54 C36,66 45,70.5 54,70.5 C63,70.5 72,66 80,54 C72,42 63,37.5 54,37.5 C45,37.5 36,42 28,54 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="22" android:startY="32" android:endX="86" android:endY="76"><item android:offset="0" android:color="#FFFFE3A3"/><item android:offset="0.55" android:color="#FFF2B84B"/><item android:offset="1" android:color="#FFC98A1E"/></gradient></aapt:attr></path>
     <path android:fillColor="#FFF7F4EC" android:pathData="M54,41 a13,13 0 1,0 0.01,0 Z"/>
-    <path android:fillColor="#FF0B1220" android:pathData="M54,48.6 L59.1,52.3 L57.2,58.4 L50.8,58.4 L48.9,52.3 Z"/>
-    <path android:strokeColor="#FF0B1220" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M54,48.6 L54,41.3 M59.1,52.3 L66,50 M57.2,58.4 L61.5,64.3 M50.8,58.4 L46.5,64.3 M48.9,52.3 L42,50"/>
+    <group>
+        <clip-path android:pathData="M54,41 a13,13 0 1,0 0.01,0 Z"/>
+        <path android:fillColor="#FF0B1220" android:pathData="M54.00,44.30 L50.29,41.61 L51.71,37.24 L56.29,37.24 L57.71,41.61 Z M63.23,51.00 L64.64,46.64 L69.23,46.64 L70.64,51.00 L66.93,53.70 Z M59.70,61.85 L64.29,61.85 L65.70,66.21 L61.99,68.90 L58.28,66.21 Z M48.30,61.85 L49.72,66.21 L46.01,68.90 L42.30,66.21 L43.71,61.85 Z M44.77,51.00 L41.07,53.70 L37.36,51.00 L38.77,46.64 L43.36,46.64 Z"/>
+        <path android:strokeColor="#FF0B1220" android:strokeWidth="1.1" android:strokeLineCap="round" android:pathData="M54.00,49.30 L54.00,44.30 M58.47,52.55 L63.23,51.00 M56.76,57.80 L59.70,61.85 M51.24,57.80 L48.30,61.85 M49.53,52.55 L44.77,51.00 M57.71,41.61 L64.64,46.64 M66.93,53.70 L64.29,61.85 M58.28,66.21 L49.72,66.21 M43.71,61.85 L41.07,53.70 M43.36,46.64 L50.29,41.61"/>
+    </group>
+    <path android:fillColor="#FF0B1220" android:pathData="M54.00,49.30 L58.47,52.55 L56.76,57.80 L51.24,57.80 L49.53,52.55 Z"/>
+    <path android:strokeColor="#FFF7F4EC" android:strokeWidth="1.6" android:pathData="M54,41 a13,13 0 1,0 0.01,0 Z"/>
     <path android:pathData="M77,27 L78.6,31.4 L83,33 L78.6,34.6 L77,39 L75.4,34.6 L71,33 L75.4,31.4 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="22" android:startY="32" android:endX="86" android:endY="76"><item android:offset="0" android:color="#FFFFE3A3"/><item android:offset="0.55" android:color="#FFF2B84B"/><item android:offset="1" android:color="#FFC98A1E"/></gradient></aapt:attr></path>
 </vector>
