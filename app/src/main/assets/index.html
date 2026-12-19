@@ -158,14 +158,22 @@
 
   <!-- ================= SİMÜLASYON ================= -->
   <!-- ================= BUGÜN ================= -->
-  <section class="tab on" id="t-today">
+  <section class="tab" id="t-today">
     <div class="seg" id="daySeg" style="margin:10px 0"><button data-d="0" class="on">Bugün</button><button data-d="1">Yarın</button><button data-d="2">2 gün sonra</button></div>
     <div id="oddsBar"></div>
     <div id="todayOut"><div class="card muted" style="text-align:center">Maçlar yükleniyor…</div></div>
   </section>
 
-  <section class="tab" id="t-sim">
+  <section class="tab on" id="t-sim">
     <div class="card">
+      <label>🔍 Takım yaz, seç</label>
+      <div class="row">
+        <div><input type="text" id="qH" list="allTeams" placeholder="Ev sahibi…" autocomplete="off"></div>
+        <div class="vs">vs</div>
+        <div><input type="text" id="qA" list="allTeams" placeholder="Deplasman…" autocomplete="off"></div>
+      </div>
+      <datalist id="allTeams"></datalist>
+      <div style="height:10px"></div>
       <label>Lig</label><select id="league"></select>
       <div class="row">
         <div><label>Ev sahibi</label><select id="home"></select></div>
@@ -236,8 +244,7 @@
 </main>
 
 <nav>
-  <button class="on" data-t="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M8 14l2.5 2.5L16 12"/></svg>Bugün</button>
-  <button data-t="sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z"/></svg>Simülasyon</button>
+  <button class="on" data-t="sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z"/></svg>Simülasyon</button>
   <button data-t="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Canlı</button>
   <button data-t="karne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"/></svg>Karne</button>
   <button data-t="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Ayarlar</button>
@@ -271,7 +278,7 @@ function setData(j, src) {
   $("sGen").textContent = R.generated; $("sLg").textContent = names; $("sLgN").textContent = Object.keys(R.leagues).length + " lig";
   fillLeagues();
   try { settleAll(); } catch (e) {}
-  try { renderToday(); } catch (e) { console.log(e); }
+  fillSearch();
 }
 function loadLocal() {
   let s = null; try { s = localStorage.getItem("ratings"); } catch (e) {}
@@ -311,6 +318,26 @@ function fillLeagues() {
   $("league").value = R.leagues[cur] ? cur : "T1";
   fillTeams();
 }
+// Tüm liglerin takımları tek listede: yazınca seç, lig kendiliğinden ayarlanır
+const sLabel = (c, t) => `${TEAM(t)} · ${R.leagues[c].name}`;
+function fillSearch() {
+  const o = []; for (const c of Object.keys(R.leagues)) for (const t of R.leagues[c].teams) o.push(`<option value="${sLabel(c, t).replace(/"/g, "&quot;")}">`);
+  $("allTeams").innerHTML = o.join("");
+}
+function pickSearch(which) {
+  const v = $(which === "home" ? "qH" : "qA").value.trim(); if (!v) return;
+  for (const c of Object.keys(R.leagues)) for (const t of R.leagues[c].teams) if (sLabel(c, t) === v) {
+    if ($("league").value !== c) {
+      const other = which === "home" ? $("away").value : $("home").value;
+      $("league").value = c; fillTeams();
+      if (which === "home" && R.leagues[c].teams.includes(other)) $("away").value = other;
+    }
+    $(which).value = t; showForm();
+    $(which === "home" ? "qH" : "qA").blur();
+    if (which === "home" && !$("qA").value) $("qA").focus();
+    return;
+  }
+}
 function fillTeams() {
   const lg = $("league").value, q = (t) => t.replace(/"/g, "&quot;");
   let o;
@@ -322,6 +349,8 @@ function formHtml(t) {
   const [c, tt] = splitId(t), L = R.leagues[c || $("league").value]; t = tt; const f = (L && L.form && L.form[t]) || "";
   return f ? "Form " + [...f].map((c) => `<span class="f${c}">${c}</span>`).join("") : "";
 }
+document.addEventListener("change", (e) => { if (e.target.id === "qH") pickSearch("home"); if (e.target.id === "qA") pickSearch("away"); });
+document.addEventListener("input", (e) => { if (e.target.id === "qH" || e.target.id === "qA") { const v = e.target.value; if ([...$("allTeams").options].some((o) => o.value === v)) pickSearch(e.target.id === "qH" ? "home" : "away"); } });
 function showForm() { $("formH").innerHTML = formHtml($("home").value); $("formA").innerHTML = formHtml($("away").value); }
 $("league").onchange = fillTeams; $("home").onchange = showForm; $("away").onchange = showForm;
 $("adjH").oninput = () => ($("adjHv").textContent = "%" + $("adjH").value);
