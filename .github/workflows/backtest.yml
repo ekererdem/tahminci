@@ -1,0 +1,14 @@
+name: Yarılanma süresi testi
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        lg: ["T1,E0", "SP1,I1", "D1,F1"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install numpy pandas scipy
+      - run: python3 model/backtest_hl.py ${{ matrix.lg }}
