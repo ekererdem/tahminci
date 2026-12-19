@@ -772,8 +772,11 @@ function bestForMatch(m) {
   const sim = Engine.simulateP(preP(m.hc, m.home, m.ac, m.away), 12000), cp = couponPicks(sim, h, a);
   const all = cp.verdict.map((v) => { const t = human(v.k, v.v); return { text: t, short: t, k: v.k, p: v.p, mk: v.mk, pk: v.pk }; });
   if (cp.main) all.push({ text: "⭐ " + cp.main.text, short: cp.main.text, k: "⭐", p: cp.main.p, mk: cp.main.mk, pk: cp.main.pk });
+  // Öncelik: önce ana bahisler (⭐, kazanan, gol sayısı, KG, ilk yarı sonucu), sonra ilk yarı golü,
+  // en son takım golü ve korner. Üst grupta sağlam seçim varsa alttakilere hiç bakılmaz.
+  const tier = (k) => (["⭐", "Kazanan", "Gol sayısı", "Karşılıklı gol", "İlk yarı sonucu"].includes(k) ? 0 : k === "İlk yarı gol" || k === "2. yarı" ? 1 : 2);
   const pool = all.filter((x) => x.p >= 0.66 && x.p <= 0.88 && x.k !== "Sarı kart");
-  pool.sort((x, y) => y.p - x.p);
+  pool.sort((x, y) => tier(x.k) - tier(y.k) || y.p - x.p);
   return { ...m, h, a, best: pool[0] || null, main: cp.main };
 }
 // ---------- Bilyoner oranları ve "Kâhin'in kuponu" ----------
@@ -884,8 +887,9 @@ function renderToday() {
       ${r.best ? `<div class="tp">🎯 ${r.best.text}${pct(r.best.p)}</div>` : '<div class="tp muted">Net tahmin yok</div>'}</div>`;
   if (lgRows.length) {
     html += `<div class="sec">Lig maçları · ${lgRows.length}</div>`;
-    const order = Object.keys(R.leagues), groups = {};
-    for (const r of lgRows) (groups[r.code] = groups[r.code] || []).push(r);
+    const order = Object.keys(R.leagues), groups = {}, starred = new Set(kupon.length >= 2 ? kupon : []);
+    if (starred.size) html += `<div class="card" style="padding:10px 14px;border-color:#6b5220"><div class="lhead">⭐ Yıldızlı maçlar</div>${[...starred].sort((x, y) => x.time - y.time).map(item).join("")}</div>`;
+    for (const r of lgRows) if (!starred.has(r)) (groups[r.code] = groups[r.code] || []).push(r);
     for (const c of order) if (groups[c]) html += `<div class="card" style="padding:10px 14px"><div class="lhead">${R.leagues[c].name}</div>${groups[c].sort((x, y) => x.time - y.time).map(item).join("")}</div>`;
   }
   if (false) html += `<details><summary><b>${cupRows.length}</b><div class="muted" style="font-size:12px;margin-top:2px">Daha az kesin, kupona girmez. Açmak için dokun.</div></summary>
