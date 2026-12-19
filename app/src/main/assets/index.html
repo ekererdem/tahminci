@@ -533,8 +533,8 @@ function couponHtml(cp) {
       <div class="big">${m.text}</div>
       <div style="font-size:14px">${pct(m.p)} ihtimalle tutar · ${word(Math.round(m.p * 100))}.</div>
       <div style="font-size:14.5px;margin-top:8px">Bilyoner'de oranı <span class="odd">${minOdd(m.p).toFixed(2)}+</span> ise oyna.</div></div>` : "";
-  const vHtml = `<div class="card"><h3>📋 Maçın tahmini</h3>
-      ${cp.verdict.length ? cp.verdict.map((v) => `<div class="vrow"><span class="k">${v.k}</span><span class="v">${v.v}${pct(v.p)}</span></div>`).join("")
+  const vHtml = `<div class="card"><h3>📋 Maçın tahmini</h3><div class="muted" style="font-size:12px;margin:-4px 0 4px">Bilyoner'de oran yazanın altındaysa değmez.</div>
+      ${cp.verdict.length ? cp.verdict.map((v) => `<div class="vrow"><span class="k">${v.k}</span><span class="v">${v.v}${pct(v.p)}<br><span style="font-size:12px;font-weight:600;color:var(--mut)">oran <span style="color:var(--acc2)">${minOdd(v.p).toFixed(2)}+</span> ise oyna</span></span></div>`).join("")
         : '<div class="muted">Bu maç çok dengeli reis, net bir şey söyleyemiyorum.</div>'}
     </div>`;
   return `${mainHtml}${vHtml}
