@@ -104,6 +104,10 @@
   .lhead{font-size:12px;font-weight:800;color:var(--acc2);letter-spacing:.4px;text-transform:uppercase;margin-bottom:2px}
   details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-marker{display:none}
   details>summary::before{content:"▸ ";color:var(--mut)}details[open]>summary::before{content:"▾ "}
+  #sugg{margin-top:6px}#sugg:empty{display:none}
+  .sg{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px;border-bottom:1px solid var(--line);background:var(--card2);cursor:pointer}
+  .sg:first-child{border-radius:12px 12px 0 0}.sg:last-child{border-radius:0 0 12px 12px;border-bottom:0}.sg:only-child{border-radius:12px}
+  .sg b{font-size:15px}.sg span{font-size:12px;color:var(--mut);text-align:right}
   .fG{background:#1f5a37;color:#9ff0c0}.fB{background:#4a4a2a;color:#eee3a0}.fM{background:#5a1f1f;color:#ffb0b0}
 
   /* ===== Kâhin tasarımı ===== */
@@ -168,11 +172,11 @@
     <div class="card">
       <label>🔍 Takım yaz, seç</label>
       <div class="row">
-        <div><input type="text" id="qH" list="allTeams" placeholder="Ev sahibi…" autocomplete="off"></div>
+        <div><input type="text" id="qH" placeholder="Ev sahibi…" autocomplete="off" autocorrect="off" spellcheck="false"></div>
         <div class="vs">vs</div>
-        <div><input type="text" id="qA" list="allTeams" placeholder="Deplasman…" autocomplete="off"></div>
+        <div><input type="text" id="qA" placeholder="Deplasman…" autocomplete="off" autocorrect="off" spellcheck="false"></div>
       </div>
-      <datalist id="allTeams"></datalist>
+      <div id="sugg"></div>
       <div style="height:10px"></div>
       <label>Lig</label><select id="league"></select>
       <div class="row">
@@ -318,25 +322,39 @@ function fillLeagues() {
   $("league").value = R.leagues[cur] ? cur : "T1";
   fillTeams();
 }
-// Tüm liglerin takımları tek listede: yazınca seç, lig kendiliğinden ayarlanır
-const sLabel = (c, t) => `${TEAM(t)} · ${R.leagues[c].name}`;
-function fillSearch() {
-  const o = []; for (const c of Object.keys(R.leagues)) for (const t of R.leagues[c].teams) o.push(`<option value="${sLabel(c, t).replace(/"/g, "&quot;")}">`);
-  $("allTeams").innerHTML = o.join("");
-}
-function pickSearch(which) {
-  const v = $(which === "home" ? "qH" : "qA").value.trim(); if (!v) return;
-  for (const c of Object.keys(R.leagues)) for (const t of R.leagues[c].teams) if (sLabel(c, t) === v) {
-    if ($("league").value !== c) {
-      const other = which === "home" ? $("away").value : $("home").value;
-      $("league").value = c; fillTeams();
-      if (which === "home" && R.leagues[c].teams.includes(other)) $("away").value = other;
-    }
-    $(which).value = t; showForm();
-    $(which === "home" ? "qH" : "qA").blur();
-    if (which === "home" && !$("qA").value) $("qA").focus();
-    return;
+// Takım arama: yazdıkça altta liste çıkar (sadece takım adına bakar), dokununca seçilir
+const trn = (x) => x.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+function fillSearch() {}
+function searchTeams(q) {
+  q = trn(q.trim()); if (!q) return [];
+  const out = [];
+  for (const c of Object.keys(R.leagues)) for (const t of R.leagues[c].teams) {
+    const n = trn(TEAM(t)), n2 = trn(t), words = n.split(/\s+/);
+    const score = n.startsWith(q) || n2.startsWith(q) ? 0 : words.some((w) => w.startsWith(q)) ? 1 : n.includes(q) || n2.includes(q) ? 2 : 9;
+    if (score < 9) out.push({ c, t, score });
   }
+  return out.sort((x, y) => x.score - y.score || (x.c === "T1" ? -1 : y.c === "T1" ? 1 : 0) || TEAM(x.t).localeCompare(TEAM(y.t), "tr")).slice(0, 8);
+}
+let suggFor = null;
+function showSugg(which) {
+  suggFor = which; const v = $(which === "home" ? "qH" : "qA").value, list = searchTeams(v);
+  $("sugg").innerHTML = list.map((x) => `<div class="sg" onclick="pickTeam('${which}','${x.c}',${JSON.stringify(x.t).replace(/"/g, "&quot;")})"><b>${TEAM(x.t)}</b><span>${R.leagues[x.c].name}</span></div>`).join("")
+    || (v.trim() ? '<div class="sg"><span>Takım bulunamadı</span></div>' : "");
+}
+function pickTeam(which, c, t) {
+  const otherQ = $(which === "home" ? "qA" : "qH").value.trim();
+  if ($("league").value !== c && otherQ) {
+    Android.toast("Bu takım farklı ligde. Kupa maçları hesaplanmıyor, aynı ligden seç.");
+    $(which === "home" ? "qH" : "qA").value = ""; $("sugg").innerHTML = ""; return;
+  }
+  if ($("league").value !== c) {
+    const other = which === "home" ? $("away").value : $("home").value;
+    $("league").value = c; fillTeams();
+    if (R.leagues[c].teams.includes(other)) $(which === "home" ? "away" : "home").value = other;
+  }
+  $(which).value = t; showForm();
+  $(which === "home" ? "qH" : "qA").value = TEAM(t); $("sugg").innerHTML = "";
+  if (which === "home" && !$("qA").value) $("qA").focus(); else document.activeElement.blur();
 }
 function fillTeams() {
   const lg = $("league").value, q = (t) => t.replace(/"/g, "&quot;");
@@ -349,8 +367,8 @@ function formHtml(t) {
   const [c, tt] = splitId(t), L = R.leagues[c || $("league").value]; t = tt; const f = (L && L.form && L.form[t]) || "";
   return f ? "Form " + [...f].map((c) => `<span class="f${c}">${c}</span>`).join("") : "";
 }
-document.addEventListener("change", (e) => { if (e.target.id === "qH") pickSearch("home"); if (e.target.id === "qA") pickSearch("away"); });
-document.addEventListener("input", (e) => { if (e.target.id === "qH" || e.target.id === "qA") { const v = e.target.value; if ([...$("allTeams").options].some((o) => o.value === v)) pickSearch(e.target.id === "qH" ? "home" : "away"); } });
+document.addEventListener("input", (e) => { if (e.target.id === "qH") showSugg("home"); if (e.target.id === "qA") showSugg("away"); });
+document.addEventListener("focusin", (e) => { if (e.target.id === "qH" || e.target.id === "qA") { e.target.select && e.target.select(); showSugg(e.target.id === "qH" ? "home" : "away"); } });
 function showForm() { $("formH").innerHTML = formHtml($("home").value); $("formA").innerHTML = formHtml($("away").value); }
 $("league").onchange = fillTeams; $("home").onchange = showForm; $("away").onchange = showForm;
 $("adjH").oninput = () => ($("adjHv").textContent = "%" + $("adjH").value);
