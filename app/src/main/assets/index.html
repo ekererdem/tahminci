@@ -536,22 +536,33 @@ function couponPicks(sim, h, a) {
   const picks = Object.values(best).sort((x, y) => y.p - x.p).slice(0, 6);
   // Bir de yüksek oranlı sürpriz (%20-35)
   const sur = C.filter((c) => c !== main && c.p >= 0.2 && c.p < 0.35 && !picks.some((q) => q.mk === c.mk && q.pk === c.pk)).sort((x, y) => y.p - x.p)[0];
-  // ⭐ listesi: oranı olan ana bahislerden %80 ve üstü olanların hepsi
+  // ⭐ listesi: %70-85 arası, oranı olan ana bahisler. Bariz olanlar elenir:
+  //  - 0,5 çizgileri (ilk yarıda gol olur, takım gol atar) hiç yok
+  //  - favori %70+ kazanıyorsa "kazanır" ve "kaybetmez" yazılmaz, yerine kazanır + gol / İY-MS gibi oranı olanlar
   const nm = (r) => name[r];
   const STAR = [];
-  const sadd = (text, mk, pk, f) => { const p = P(f); if (p >= 0.8) STAR.push({ text, mk, pk, p }); };
-  const W = (r) => (i) => res(S.fh[i], S.fa[i]) === r, G = (i) => S.fh[i] + S.fa[i], KG = (i) => S.fh[i] > 0 && S.fa[i] > 0;
+  const LO = 0.70, HI = 0.85;
+  const sadd = (text, mk, pk, f) => { const p = P(f); if (p >= LO && p <= HI) STAR.push({ text, mk, pk, p }); };
+  const W = (r) => (i) => res(S.fh[i], S.fa[i]) === r, G = (i) => S.fh[i] + S.fa[i], KG = (i) => S.fh[i] > 0 && S.fa[i] > 0, HT = (i) => S.hh[i] + S.ha[i];
+  const fw = pr["1"] >= pr["2"] ? "1" : "2", fwP = pr[fw], bariz = fwP >= 0.6;
   for (const r of ["1", "2"]) {
-    sadd(`${nm(r)} kazanır`, "Maç Sonucu", r, W(r));
-    sadd(`${nm(r)} kaybetmez (Çifte Şans ${r === "1" ? "1-X" : "X-2"})`, "Çifte Şans", r === "1" ? "1X" : "X2", (i) => W(r)(i) || W("X")(i));
+    const isFav = r === fw && bariz;
+    if (!isFav) {
+      sadd(`${nm(r)} kazanır`, "Maç Sonucu", r, W(r));
+      sadd(`${nm(r)} kaybetmez (Çifte Şans ${r === "1" ? "1-X" : "X-2"})`, "Çifte Şans", r === "1" ? "1X" : "X2", (i) => W(r)(i) || W("X")(i));
+    } else if (fwP < LO) sadd(`${nm(r)} kazanır`, "Maç Sonucu", r, W(r));
     sadd(`${nm(r)} kazanır ve maçta en az 2 gol olur`, "MS ve Gol 1,5", r + "|Üst", (i) => W(r)(i) && G(i) >= 2);
     sadd(`${nm(r)} kazanır ve maçta en az 3 gol olur`, "MS ve Gol 2,5", r + "|Üst", (i) => W(r)(i) && G(i) >= 3);
+    sadd(`${nm(r)} kazanır ve ${nm(r === "1" ? "2" : "1")} gol atamaz`, "MS ve KG", r + "|Yok", (i) => W(r)(i) && !KG(i));
+    sadd(`İlk yarı da maç da ${nm(r)} (İY/MS ${r}/${r})`, "İY/MS", r + "/" + r, (i) => res(S.hh[i], S.ha[i]) === r && W(r)(i));
+    sadd(`İlk yarı ${nm(r)} önde`, "İlk Yarı Sonucu", r, (i) => res(S.hh[i], S.ha[i]) === r);
+    sadd(`${nm(r)} en az 2 gol atar`, r === "1" ? "Ev Gol 1,5" : "Dep Gol 1,5", "Üst", (i) => (r === "1" ? S.fh[i] : S.fa[i]) >= 2);
   }
-  sadd("Maçta kazanan olur (Çifte Şans 1-2)", "Çifte Şans", "12", (i) => !W("X")(i));
+  if (!bariz) sadd("Maçta kazanan olur (Çifte Şans 1-2)", "Çifte Şans", "12", (i) => !W("X")(i));
   for (const k of [1, 2, 3]) { sadd(`Maçta ${k},5 ÜST (en az ${k + 1} gol)`, `Gol ${k},5`, "Üst", (i) => G(i) > k); sadd(`Maçta ${k},5 ALT (en fazla ${k} gol)`, `Gol ${k},5`, "Alt", (i) => G(i) <= k); }
   sadd("Karşılıklı gol VAR", "Karşılıklı Gol", "Var", KG); sadd("Karşılıklı gol YOK", "Karşılıklı Gol", "Yok", (i) => !KG(i));
-  sadd("İlk yarı 1,5 ALT (en fazla 1 gol)", "İY Gol 1,5", "Alt", (i) => S.hh[i] + S.ha[i] <= 1);
-  sadd("İlk yarı 1,5 ÜST (en az 2 gol)", "İY Gol 1,5", "Üst", (i) => S.hh[i] + S.ha[i] >= 2);
+  sadd("İlk yarı 1,5 ALT (en fazla 1 gol)", "İY Gol 1,5", "Alt", (i) => HT(i) <= 1);
+  sadd("İlk yarı 1,5 ÜST (en az 2 gol)", "İY Gol 1,5", "Üst", (i) => HT(i) >= 2);
   STAR.sort((x, y) => y.p - x.p);
   return { main, star: STAR, picks, surprise: sur || null, verdict };
 }
@@ -564,7 +575,7 @@ function couponCard(c, label) {
 function couponHtml(cp) {
   const st = cp.star || [];
   const mainHtml = st.length ? `<div class="card hero">
-      <div class="ht">⭐ REİS, BUNLAR %80 VE ÜSTÜ</div>
+      <div class="ht">⭐ REİS, BUNLAR %70 VE ÜSTÜ</div>
       ${st.map((x) => `<div class="vrow"><span class="k" style="color:var(--tx);font-size:14.5px;font-weight:700">${x.text}</span><span class="v">${pct(x.p)}<br><span style="font-size:12px;font-weight:600;color:var(--mut)">oran <span style="color:var(--acc2)">${minOdd(x.p).toFixed(2)}+</span></span></span></div>`).join("")}
       <div class="muted" style="font-size:12px;margin-top:6px">Bilyoner'de oran yazanın altındaysa değmez.</div></div>` : "";
   const vHtml = `<div class="card"><h3>📋 Maçın tahmini</h3><div class="muted" style="font-size:12px;margin:-4px 0 4px">Bilyoner'de oran yazanın altındaysa değmez.</div>
