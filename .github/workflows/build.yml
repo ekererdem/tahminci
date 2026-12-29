@@ -24,16 +24,9 @@ jobs:
           mkdir -p out
           python3 model/build_ratings.py --download out/ratings.json
           ls -la out
-      - name: Eksik oyuncular (API-Football)
+      - name: Premier Lig eksik oyuncuları (Fantasy Premier League)
         continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APIFOOTBALL_KEY: ${{ secrets.APIFOOTBALL_KEY }}
-        run: |
-          mkdir -p cache
-          gh release download veri -p oyuncular.json -D cache 2>/dev/null || echo '{"teams":{}}' > cache/oyuncular.json
-          python3 model/absences.py out/ratings.json cache/oyuncular.json
-          gh release upload veri cache/oyuncular.json --clobber || true
+        run: python3 model/absences.py out/ratings.json
       - name: ratings.json'u "veri" sürümüne yükle
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
