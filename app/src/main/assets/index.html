@@ -163,8 +163,7 @@
   <!-- ================= SİMÜLASYON ================= -->
   <!-- ================= BUGÜN ================= -->
   <section class="tab" id="t-today">
-    <div class="seg" id="daySeg" style="margin:10px 0"><button data-d="0" class="on">Bugün</button><button data-d="1">Yarın</button><button data-d="2">2 gün sonra</button></div>
-    <div id="oddsBar"></div>
+    <div class="seg" id="sortSeg" style="margin:10px 0"><button data-s="saat" class="on">🕒 Saate göre</button><button data-s="lig">🏆 Lige göre</button></div>
     <div id="todayOut"><div class="card muted" style="text-align:center">Maçlar yükleniyor…</div></div>
   </section>
 
@@ -248,6 +247,7 @@
 </main>
 
 <nav>
+  <button data-t="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Bugün</button>
   <button class="on" data-t="sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z"/></svg>Simülasyon</button>
   <button data-t="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Canlı</button>
   <button data-t="karne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"/></svg>Karne</button>
@@ -283,6 +283,7 @@ function setData(j, src) {
   fillLeagues();
   try { settleAll(); } catch (e) {}
   fillSearch();
+  todayCache = null; if ($("t-today").classList.contains("on")) renderToday();
 }
 function loadLocal() {
   let s = null; try { s = localStorage.getItem("ratings"); } catch (e) {}
@@ -824,10 +825,6 @@ function betText(mk, pick, H, A) {
   return mk + " " + pick;
 }
 // ---------- Bugün: günün maçları ve hazır kupon ----------
-let dayOff = 0;
-document.querySelectorAll("#daySeg button").forEach((b) => (b.onclick = () => {
-  document.querySelectorAll("#daySeg button").forEach((x) => x.classList.remove("on")); b.classList.add("on");
-  dayOff = +b.dataset.d; renderToday(); }));
 function localDay(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 function dayMatches(off) {
   const target = new Date(); target.setDate(target.getDate() + off); const key = localDay(target), out = [];
@@ -929,62 +926,45 @@ function kahinCoupon(rows, oc, now) {
   for (const l of legs) { if (pick.length >= 4 || (pick.length >= 2 && od >= 2)) break; pick.push(l); od *= l.odd; pc *= l.p; }
   return { pick, od, pc, n: Object.keys(oc.m).length };
 }
+const TODAY_LG = ["E0", "E1", "T1", "I1", "SP1", "F1"];
+let sortBy = "saat";
+try { sortBy = localStorage.getItem("todaySort") || "saat"; } catch (e) {}
+document.querySelectorAll("#sortSeg button").forEach((b) => {
+  b.classList.toggle("on", b.dataset.s === sortBy);
+  b.onclick = () => { sortBy = b.dataset.s; try { localStorage.setItem("todaySort", sortBy); } catch (e) {}
+    document.querySelectorAll("#sortSeg button").forEach((x) => x.classList.toggle("on", x === b)); renderToday(); };
+});
+let todayCache = null;
 function renderToday() {
   if (!R) return;
-  const ms = dayMatches(dayOff), now = new Date();
+  const key = localDay(new Date()) + "|" + R.generated;
+  if (!todayCache || todayCache.key !== key) {
+    todayCache = { key, rows: dayMatches(0).filter((m) => TODAY_LG.includes(m.code)).map((m) => {
+      const h = TEAM(m.home), a = TEAM(m.away);
+      const cp = couponPicks(Engine.simulateP(preP(m.code, m.home, m.code, m.away), 20000), h, a);
+      return { ...m, h, a, star: cp.star };
+    }) };
+  }
+  const rows = todayCache.rows.filter((r) => r.star.length), now = new Date();
   const hm = (t) => t.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-  if (!ms.length) { $("todayOut").innerHTML = `<div class="card muted" style="text-align:center">${dayOff ? "O gün" : "Bugün"} takip ettiğimiz liglerde maç yok reis.<br><span style="font-size:12px">Program her gün 07:17 ve 19:17'de yenilenir.</span></div>`; return; }
-  const rows = ms.map(bestForMatch), lgRows = rows.filter((r) => !r.cup), cupRows = rows.filter((r) => r.cup);
-  // Kupon: sadece lig maçları; başlamamış maçlardan en sağlam tahminler, toplam ihtimal %45'in altına düşmeden en fazla 4 maç
-  const open = lgRows.filter((r) => r.best && r.time > now).sort((x, y) => y.best.p - x.best.p);
-  const kupon = []; let pc = 1;
-  for (const r of open) { if (kupon.length >= 4) break; if (pc * r.best.p < 0.45 && kupon.length >= 2) break; kupon.push(r); pc *= r.best.p; }
-  const oddMin = kupon.reduce((o, r) => o * minOdd(r.best.p), 1);
-  let html = "";
-  if (!dayOff) {
-    const oc = loadOdds();
-    const t = oc ? new Date(oc.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : null;
-    html += `<button class="btn" style="width:100%;margin-bottom:12px" onclick="fetchOdds()">💰 Bilyoner oranlarını ${oc ? "güncelle" : "çek"}${t ? ` <span style="font-weight:600;font-size:12px">(son: ${t})</span>` : ""}</button>`;
-    if (oc) {
-      const K = kahinCoupon(rows, oc, now);
-      if (K.pick.length) {
-        const ev = K.pc * K.od;
-        html += `<div class="card hero"><div class="ht">👁️ KÂHİN'İN KUPONU · BUGÜN</div>
-          ${K.pick.map((l) => `<div class="kv"><span><b>${l.r.h} – ${l.r.a}</b><br><span style="font-size:14px">${l.text}</span></span><span style="flex:0 0 auto;text-align:right"><span class="odd">${l.odd.toFixed(2)}</span><br>${pct(l.p)}</span></div>`).join("")}
-          <div style="margin-top:10px;font-size:15px">Toplam oran <span class="odd">${K.od.toFixed(2)}</span> · tutma ihtimali <b>%${Math.round(K.pc * 100)}</b></div>
-          <div class="muted" style="font-size:12.5px;margin-top:6px">Her seçimde Bilyoner'in oranı, modelin ihtimaline göre yüksek. ${ev >= 1 ? "Uzun vadede kârlı tarafta." : ""} Oranlar değişir, oynamadan önce kontrol et.</div></div>`;
-        saveKupon(K.pick.map((l) => ({ code: l.r.code, home: l.r.home, away: l.r.away, h: l.r.h, a: l.r.a, best: { text: l.text, p: l.p, mk: l.mk, pk: l.pk } })));
-      } else html += `<div class="card muted">${K.n} maçın oranına baktım reis. Bugün oranı ihtimaline göre değer olan sağlam bir seçim yok. Zorlama kupon yapmıyorum.</div>`;
-    }
-  }
-  if (kupon.length >= 2) {
-    html += `<div class="card hero">
-      <div class="ht">⭐ EN YÜKSEK İHTİMALLER ${dayOff ? "· O GÜN" : ""}</div>
-      ${kupon.map((r) => `<div class="kv"><span><b>${r.h} – ${r.a}</b><br><span style="font-size:14px">${r.best.short}</span></span><span style="flex:0 0 auto;text-align:right"><span class="muted">${hm(r.time)}</span><br>${pct(r.best.p)}</span></div>`).join("")}
-      <div style="margin-top:10px;font-size:15px">Kupon <b>%${Math.round(pc * 100)}</b> ihtimalle tutar · ${word(Math.round(pc * 100))}.</div>
-      <div style="font-size:14px;margin-top:6px">Bilyoner'de toplam oran <span class="odd">${oddMin.toFixed(2)}+</span> ise oyna.</div></div>`;
-    if (dayOff || !loadOdds()) saveKupon(kupon);
-  } else html += `<div class="card muted">Kupon için yeterince sağlam lig maçı yok reis. Aşağıdan maçlara tek tek bakabilirsin.</div>`;
+  if (!rows.length) { $("todayOut").innerHTML = `<div class="card muted" style="text-align:center">Bugün ${todayCache.rows.length ? "%70'i geçen tahmin yok" : "maç yok"} reis.</div>`; return; }
   const q = (x) => JSON.stringify(x).replace(/"/g, "&quot;");
-  const item = (r) => `<div class="lrow" onclick="openMatch('${r.code}', ${q(r.cup ? r.hc + "|" + r.home : r.home)}, ${q(r.cup ? r.ac + "|" + r.away : r.away)})">
+  const item = (r, lg) => `<div class="lrow" onclick="openMatch('${r.code}', ${q(r.home)}, ${q(r.away)})">
       <div class="top"><b>${r.h} – ${r.a}</b><span class="muted" style="flex:0 0 auto">${r.time <= now ? "başladı" : hm(r.time)}</span></div>
-      ${r.cup ? `<div class="muted" style="font-size:12px">${r.cup}</div>` : ""}
-      ${r.best ? `<div class="tp">🎯 ${r.best.text}${pct(r.best.p)}</div>` : '<div class="tp muted">Net tahmin yok</div>'}</div>`;
-  if (lgRows.length) {
-    html += `<div class="sec">Lig maçları · ${lgRows.length}</div>`;
-    const order = Object.keys(R.leagues), groups = {}, starred = new Set(kupon.length >= 2 ? kupon : []);
-    if (starred.size) html += `<div class="card" style="padding:10px 14px;border-color:#6b5220"><div class="lhead">⭐ Yıldızlı maçlar</div>${[...starred].sort((x, y) => x.time - y.time).map(item).join("")}</div>`;
-    for (const r of lgRows) if (!starred.has(r)) (groups[r.code] = groups[r.code] || []).push(r);
-    for (const c of order) if (groups[c]) html += `<div class="card" style="padding:10px 14px"><div class="lhead">${R.leagues[c].name}</div>${groups[c].sort((x, y) => x.time - y.time).map(item).join("")}</div>`;
-  }
-  if (false) html += `<details><summary><b>${cupRows.length}</b><div class="muted" style="font-size:12px;margin-top:2px">Daha az kesin, kupona girmez. Açmak için dokun.</div></summary>
-      ${cupRows.sort((x, y) => x.time - y.time).map(item).join("")}</details>`;
+      ${lg ? `<div class="muted" style="font-size:12px">${R.leagues[r.code].name}</div>` : ""}
+      ${r.star.map((s) => `<div class="tp" style="display:flex;justify-content:space-between;gap:8px"><span>• ${s.text}</span>${pct(s.p)}</div>`).join("")}</div>`;
+  let html = `<div class="muted" style="font-size:12.5px;margin:0 2px 8px">Sadece %70 ve üstü ihtimaller. Bariz olanlar yazılmaz.</div>`;
+  if (sortBy === "lig") {
+    for (const c of TODAY_LG) { const g = rows.filter((r) => r.code === c).sort((x, y) => x.time - y.time);
+      if (g.length) html += `<div class="card" style="padding:10px 14px"><div class="lhead">${R.leagues[c].name}</div>${g.map((r) => item(r, false)).join("")}</div>`; }
+  } else html += `<div class="card" style="padding:10px 14px">${rows.slice().sort((x, y) => x.time - y.time || TODAY_LG.indexOf(x.code) - TODAY_LG.indexOf(y.code)).map((r) => item(r, true)).join("")}</div>`;
   $("todayOut").innerHTML = html;
 }
 // Maça dokununca simülasyon ekranında aç
 function openMatch(code, h, a) {
   document.querySelector('nav button[data-t="sim"]').click();
-  $("league").value = code; fillTeams(); $("home").value = h; $("away").value = a; showForm(); runSim();
+  $("league").value = code; fillTeams(); $("home").value = h; $("away").value = a;
+  if ($("qH")) { $("qH").value = TEAM(h); $("qA").value = TEAM(a); } showForm(); runSim();
 }
 // Günün kuponunu karneye kaydet (her maç için seçilen tahmin)
 function saveKupon(kupon) {
