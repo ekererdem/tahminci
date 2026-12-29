@@ -11,8 +11,8 @@ android {
         applicationId = "com.erdem.tahminci"
         minSdk = 26
         targetSdk = 34
-        versionCode = 35
-        versionName = "5.2"
+        versionCode = 36
+        versionName = "5.3"
     }
 
     // Sabit imza: yeni sürümler eskisinin üstüne kaldırmadan kurulsun diye

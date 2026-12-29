@@ -313,8 +313,26 @@ const TEAM = (t) => NICE[t] || t;
 const CUP = "CUP";
 const splitId = (x) => (x.includes("|") ? x.split("|") : [null, x]);
 // İki takım için ön-maç parametreleri: aynı ligse normal model, değilse ligler arası model
+// Eksik oyuncular (sakat/cezalı): maç 2,5 gün içindeyse takımın gücüne yansıtılır
+function absOf(code, t) {
+  const x = R.leagues[code] && R.leagues[code].absent && R.leagues[code].absent[t];
+  if (!x) return null; const d = new Date(x.date).getTime(), now = Date.now();
+  return d > now - 4 * 3600e3 && d < now + 60 * 3600e3 ? x : null;
+}
+function absNote(code, h, a) {
+  const one = (t) => { const x = absOf(code, t); if (!x || !(x.n + x.q)) return "";
+    const ef = x.ok ? Math.round((1 - x.att) * 100 + (x.def - 1) * 100) : 0;
+    return `<div>🚑 <b>${TEAM(t)}</b>: ${x.n} eksik${x.q ? `, ${x.q} şüpheli` : ""}${x.st ? ` (ilk 11'den ${x.st})` : ""}${x.names && x.names.length ? ` · ${x.names.slice(0, 3).join(", ")}` : ""}${x.ok ? (ef >= 1 ? ` · <span class="muted">takım %${ef} zayıf sayıldı</span>` : ` · <span class="muted">etkisi küçük</span>`) : ` · <span class="muted">oyuncu bilgisi yarın gelir</span>`}</div>`; };
+  const t = one(h) + one(a);
+  return t ? `<div style="font-size:12.5px;margin-top:4px;line-height:1.5">${t}</div>` : "";
+}
 function preP(hc, h, ac, a, adj) {
-  if (hc === ac) return Engine.prematch(R.leagues[hc], h, a, adj);
+  if (hc === ac) {
+    const xh = absOf(hc, h), xa = absOf(hc, a); adj = { ...(adj || {}) };
+    if (xh && xh.ok) { adj.home = (adj.home || 1) * xh.att; adj.homeDef = xh.def; }
+    if (xa && xa.ok) { adj.away = (adj.away || 1) * xa.att; adj.awayDef = xa.def; }
+    return Engine.prematch(R.leagues[hc], h, a, adj);
+  }
   return Engine.crossP(R.leagues[hc], hc, h, R.leagues[ac], ac, a, adj);
 }
 function fillLeagues() {
@@ -619,7 +637,8 @@ function runSim() {
   const adj = { home: $("adjH").value / 100, away: $("adjA").value / 100 };
   const sim = Engine.simulateP(preP(hc, hv, ac, av, adj), Math.max(simN, 20000)), s = Engine.summarize(sim), cp = couponPicks(sim, h, a);
   const cupNote = hc !== ac ? `<div class="card muted" style="font-size:12px">🏆 Farklı liglerin takımları: ${R.leagues[hc].name} ve ${R.leagues[ac].name}. Ligler arası güç farkı yaklaşık katsayılarla hesaplandı, bu tahminler normal lig maçlarından daha az kesin.</div>` : "";
-  let html = `${cupNote}${couponHtml(cp)}
+  const ab = hc === ac ? absNote(hc, hv, av) : "";
+  let html = `${cupNote}${ab ? `<div class="card">${ab}</div>` : ""}${couponHtml(cp)}
     <div class="card"><h3>📊 Tüm ihtimaller</h3><div class="muted" style="font-size:12px;margin:-4px 0 4px">Maç ${Math.max(simN, 20000).toLocaleString("tr-TR")} kere oynatıldı.</div>
     <div class="sec">Maç sonucu</div>${line(h + " kazanır", s.ms["1"])}${line("Berabere biter", s.ms.X)}${line(a + " kazanır", s.ms["2"])}
     <div class="sec">Skor</div><div class="chips">${s.scores.slice(0, 8).map(([k, p]) => `<div class="chip">${k} <b>%${pr(p)}</b></div>`).join("")}</div>
@@ -951,7 +970,7 @@ function renderToday() {
   const q = (x) => JSON.stringify(x).replace(/"/g, "&quot;");
   const item = (r, lg) => `<div class="lrow" onclick="openMatch('${r.code}', ${q(r.home)}, ${q(r.away)})">
       <div class="top"><b>${r.h} – ${r.a}</b><span class="muted" style="flex:0 0 auto">${r.time <= now ? "başladı" : hm(r.time)}</span></div>
-      ${lg ? `<div class="muted" style="font-size:12px">${R.leagues[r.code].name}</div>` : ""}
+      ${lg ? `<div class="muted" style="font-size:12px">${R.leagues[r.code].name}</div>` : ""}${absNote(r.code, r.home, r.away)}
       ${r.star.map((s) => `<div class="tp" style="display:flex;justify-content:space-between;gap:8px"><span>• ${s.text}</span>${pct(s.p)}</div>`).join("")}</div>`;
   let html = `<div class="muted" style="font-size:12.5px;margin:0 2px 8px">Sadece %70 ve üstü ihtimaller. Bariz olanlar yazılmaz.</div>`;
   if (sortBy === "lig") {
