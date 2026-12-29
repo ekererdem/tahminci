@@ -62,7 +62,10 @@ def main():
     if not L:
         print("E0 yok"); return
     b = get("bootstrap-static/")
-    fx = get("fixtures/?future=1")
+    import datetime as dt
+    # Başlamış ama bitmemiş maçlar da dahil (son 3 saat): maç günü eksikler kaybolmasın
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fx = [f for f in get("fixtures/") if (f.get("kickoff_time") or "") >= since]
     nxt = {}
     for f in sorted(fx, key=lambda f: f.get("kickoff_time") or "9"):
         for t in (f["team_h"], f["team_a"]):
